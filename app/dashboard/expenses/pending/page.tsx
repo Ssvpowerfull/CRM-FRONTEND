@@ -126,7 +126,7 @@ export default function ManagerPendingExpensesPage() {
   const [viewing, setViewing] = useState<Expense | null>(null)
   const [role, setRole] = useState('')
   const [assignTo, setAssignTo] = useState<Record<string, string>>({})
-  const [assigningId, setAssigningId] = useState('')
+  const [assigningEmployeeId, setAssigningEmployeeId] = useState('')
   const canAssign = role === 'Admin' || role === 'Super Admin'
 
   useEffect(() => {
@@ -184,25 +184,36 @@ export default function ManagerPendingExpensesPage() {
   }
 
   // Approving needs an amount and (at first level) a remark per item, so it happens on
-  // the per-item review page for the employee.
+  // the per-item review page for the employee. Assign is by employee: every open expense.
   const assignApprover = async (expense: Expense) => {
-    const approverId = assignTo[expense._id]
-    if (!approverId) {
-      toast.error('Select the employee who should give the first approval.')
+    const employee = getEmployee(expense)
+    const employeeId = employee?._id
+    if (!employeeId) {
+      toast.error('This expense has no employee to assign')
       return
     }
-    setAssigningId(expense._id)
+    const approverId = assignTo[employeeId]
+    if (!approverId) {
+      toast.error('Select who should approve this employee’s open expenses.')
+      return
+    }
+    setAssigningEmployeeId(employeeId)
     try {
-      await apiRequest(`/expenses/${expense._id}/first-approver`, {
+      const saved = await apiRequest<{ assignedCount?: number }>(`/expenses/${expense._id}/first-approver`, {
         method: 'PUT',
         body: JSON.stringify({ approverId }),
       })
-      toast.success('First approver updated')
+      const count = saved?.assignedCount
+      toast.success(
+        typeof count === 'number' && count > 0
+          ? `Assigned ${count} open expense${count === 1 ? '' : 's'} of ${employee?.name || 'this employee'}`
+          : `Open expenses of ${employee?.name || 'this employee'} were assigned`
+      )
       await loadExpenses()
     } catch (error: any) {
       toast.error(error?.message || 'Could not assign the first approver')
     } finally {
-      setAssigningId('')
+      setAssigningEmployeeId('')
     }
   }
 
@@ -224,7 +235,9 @@ export default function ManagerPendingExpensesPage() {
         <p className="text-sm text-neutral-500 mt-1">
           {isFinance
             ? 'Expenses approved at first level and awaiting your final approval.'
-            : 'Expenses awaiting your approval. Open one to review its full details, then approve or reject it on the review page.'}
+            : canAssign
+              ? 'Expenses awaiting approval. Assign sends every open expense of that employee to the person you choose. Review still approves each amount on the employee page.'
+              : 'Expenses awaiting your approval. Open one to review its full details, then approve or reject it on the review page.'}
         </p>
       </div>
 
@@ -351,8 +364,12 @@ export default function ManagerPendingExpensesPage() {
                           <div className="flex items-center gap-2 min-w-[220px]">
                             <select
                               className="h-8 rounded border px-2 text-xs bg-white"
-                              value={assignTo[expense._id] || ''}
-                              onChange={(e) => setAssignTo((current) => ({ ...current, [expense._id]: e.target.value }))}
+                              value={assignTo[getEmployee(expense)?._id || ''] || ''}
+                              onChange={(e) => {
+                                const employeeId = getEmployee(expense)?._id
+                                if (!employeeId) return
+                                setAssignTo((current) => ({ ...current, [employeeId]: e.target.value }))
+                              }}
                             >
                               <option value="">Assign to</option>
                               {employees
@@ -367,10 +384,10 @@ export default function ManagerPendingExpensesPage() {
                               size="sm"
                               variant="outline"
                               className="h-8 px-2 text-xs"
-                              disabled={assigningId === expense._id}
+                              disabled={assigningEmployeeId === getEmployee(expense)?._id}
                               onClick={() => assignApprover(expense)}
                             >
-                              Assign
+                              {assigningEmployeeId === getEmployee(expense)?._id ? 'Assigning...' : 'Assign'}
                             </Button>
                           </div>
                         ) : (

@@ -23,6 +23,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
 import { getCurrentUser, login } from '@/lib/auth'
 import { apiRequest } from '@/lib/api'
+import { brandIntroJustPlayed, markBrandIntroPlayed } from '@/lib/brand-intro'
+import { BrandIntro } from '@/components/brand-intro'
 
 /** Viswam Edutech brand colours (from the logo). */
 const BRAND = { blue: '#0E7CC2', green: '#3BAA4A', orange: '#F7941D', red: '#E31E24' }
@@ -47,6 +49,7 @@ export function SignInLanding() {
   const [mobile, setMobile] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [intro, setIntro] = useState(() => !brandIntroJustPlayed())
 
   const [forgotOpen, setForgotOpen] = useState(false)
   const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request')
@@ -55,24 +58,34 @@ export function SignInLanding() {
   const [forgotNewPassword, setForgotNewPassword] = useState('')
   const [forgotLoading, setForgotLoading] = useState(false)
 
-  // Already signed in on this browser: go straight to the dashboard.
   useEffect(() => {
-    const user = getCurrentUser() as { role?: string; _id?: string; mustChangePassword?: boolean } | null
-    if (user?.mustChangePassword) router.replace('/dashboard/settings/password')
-    else if (user) router.replace(homeFor(user))
-  }, [router])
+    if (!intro) return
+    let cancel = false
+    const timer = window.setTimeout(() => {
+      if (cancel) return
+      const user = getCurrentUser() as { role?: string; _id?: string; mustChangePassword?: boolean } | null
+      if (user?.mustChangePassword) {
+        markBrandIntroPlayed()
+        router.replace('/dashboard/settings/password')
+      } else if (user) {
+        markBrandIntroPlayed()
+        router.replace(homeFor(user))
+      } else {
+        setIntro(false)
+      }
+    }, 2000)
+    return () => {
+      cancel = true
+      window.clearTimeout(timer)
+    }
+  }, [intro, router])
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     try {
-      const user = await login(mobile, password)
-      toast.success('Welcome back! Redirecting…')
-      if ((user as { mustChangePassword?: boolean }).mustChangePassword) {
-        router.push('/dashboard/settings/password')
-      } else {
-        router.push(homeFor(user as { role?: string; _id?: string }))
-      }
+      await login(mobile, password)
+      setIntro(true)
     } catch (err: any) {
       toast.error(err?.message || 'Login failed')
     } finally {
@@ -117,6 +130,8 @@ export function SignInLanding() {
       setForgotLoading(false)
     }
   }
+
+  if (intro) return <BrandIntro />
 
   return (
     <div className="min-h-screen bg-white text-slate-900 lg:grid lg:grid-cols-[1.15fr_1fr]">

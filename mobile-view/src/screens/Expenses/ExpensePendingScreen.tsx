@@ -93,7 +93,7 @@ export default function ExpensePendingScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [assignTo, setAssignTo] = useState<Record<string, string>>({});
-  const [assigningId, setAssigningId] = useState('');
+  const [assigningEmployeeId, setAssigningEmployeeId] = useState('');
   const canAssign = user?.role === 'Admin' || user?.role === 'Super Admin' || !!user?.isSuperAdmin;
 
   const loadFilters = useCallback(async () => {
@@ -157,22 +157,35 @@ export default function ExpensePendingScreen({ navigation }: any) {
   const handleSearch = () => loadData(filters);
 
   // Approving needs an amount (and optional remarks) per item, so it happens on the
-  // per-employee review page — same as web /dashboard/expenses/manager-update/[employeeId].
+  // per-employee review page. Assign is by employee: every open expense.
   const assignApprover = async (expense: Expense) => {
-    const approverId = assignTo[expense._id];
-    if (!approverId) {
-      showAlert('Select approver', 'Select the employee who should give the first approval.');
+    const employee = getEmployee(expense);
+    const employeeId = employee?._id;
+    if (!employeeId) {
+      showAlert('Error', 'This expense has no employee to assign');
       return;
     }
-    setAssigningId(expense._id);
+    const approverId = assignTo[employeeId];
+    if (!approverId) {
+      showAlert('Select approver', 'Select who should approve this employee’s open expenses.');
+      return;
+    }
+    setAssigningEmployeeId(employeeId);
     try {
-      await apiService.put(`/expenses/${expense._id}/first-approver`, { approverId });
-      showAlert('Assigned', 'First approver updated.');
+      const saved = (await apiService.put(`/expenses/${expense._id}/first-approver`, { approverId })) as { assignedCount?: number };
+      const count = saved?.assignedCount;
+      const name = employee?.name || 'this employee';
+      showAlert(
+        'Assigned',
+        typeof count === 'number' && count > 0
+          ? `Assigned ${count} open expense${count === 1 ? '' : 's'} of ${name}.`
+          : `Open expenses of ${name} were assigned.`
+      );
       await loadData();
     } catch (error: any) {
       showAlert('Error', error?.message || 'Could not assign the first approver');
     } finally {
-      setAssigningId('');
+      setAssigningEmployeeId('');
     }
   };
 
@@ -204,7 +217,9 @@ export default function ExpensePendingScreen({ navigation }: any) {
         <Text style={styles.pageHint} numberOfLines={2}>
           {isFinance
             ? 'Expenses approved at first level and awaiting your final approval.'
-            : 'Expenses awaiting your approval. Open one to review it, then approve or reject it on the review page.'}
+            : canAssign
+              ? 'Assign sends every open expense of that employee to the person you choose.'
+              : 'Expenses awaiting your approval. Open one to review it, then approve or reject it on the review page.'}
         </Text>
         <View style={styles.filterCard}>
           <WebSelect
@@ -247,17 +262,21 @@ export default function ExpensePendingScreen({ navigation }: any) {
                   <View style={styles.assignBox}>
                     <WebSelect
                       label="First approver"
-                      value={assignTo[expense._id] || ''}
-                      onValueChange={(value) => setAssignTo((current) => ({ ...current, [expense._id]: value }))}
+                      value={assignTo[getEmployee(expense)?._id || ''] || ''}
+                      onValueChange={(value) => {
+                        const employeeId = getEmployee(expense)?._id;
+                        if (!employeeId) return;
+                        setAssignTo((current) => ({ ...current, [employeeId]: value }));
+                      }}
                       placeholder="Assign to"
                       items={employees
                         .filter((emp) => emp._id !== getEmployee(expense)?._id)
                         .map((emp) => ({ value: emp._id, label: emp.role ? `${emp.name} · ${emp.role}` : emp.name }))}
                     />
                     <WebButton
-                      title={assigningId === expense._id ? 'Assigning...' : 'Assign'}
+                      title={assigningEmployeeId === getEmployee(expense)?._id ? 'Assigning...' : 'Assign'}
                       onPress={() => assignApprover(expense)}
-                      disabled={assigningId === expense._id}
+                      disabled={assigningEmployeeId === getEmployee(expense)?._id}
                     />
                   </View>
                 ) : null}

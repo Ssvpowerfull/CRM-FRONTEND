@@ -1,29 +1,15 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { BrandIntro } from '@/components/brand-intro'
+import { useBrandSignOut } from '@/lib/use-brand-sign-out'
 
 export function TopBar() {
-  const router = useRouter()
-  const [company] = useState('C‑FORGIA')
+  const { leaving, signOut } = useBrandSignOut()
+  const [company] = useState('Viswam EduTech')
   const [visible, setVisible] = useState(true)
   const lastY = useRef(0)
-
-  const handleLogout = () => {
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('authToken')
-        localStorage.removeItem('authUser')
-      }
-      router.push('/auth/login')
-    } catch (error) {
-      console.error('Error during logout:', error)
-      if (typeof window !== 'undefined') {
-        window.location.href = '/auth/login'
-      }
-    }
-  }
 
   useEffect(() => {
     const onScroll = () => {
@@ -48,16 +34,17 @@ export function TopBar() {
       <div className="flex h-16 items-center justify-between px-4 md:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <Image
-            src="/logo.png"
-            alt="logo"
-            width={28}
-            height={28}
-            className="rounded-lg ring-1 ring-neutral-200/50 shadow-sm"
+            src="/viswam-logo.png"
+            alt="Viswam EduTech"
+            width={36}
+            height={36}
+            className="h-9 w-9 object-contain"
           />
           <span className="text-base font-semibold tracking-tight text-neutral-900">{company}</span>
         </div>
+        {leaving ? <BrandIntro /> : null}
         <button
-          onClick={handleLogout}
+          onClick={signOut}
           className="text-sm font-medium text-neutral-700 hover:text-neutral-900 px-4 py-2 rounded-lg hover:bg-neutral-100/80 transition-all duration-200"
         >
           Sign out

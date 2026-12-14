@@ -3,10 +3,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { restoreSession, SESSION_INVALIDATED_EVENT } from '@/lib/auth'
+import { brandIntroJustPlayed } from '@/lib/brand-intro'
+import { BrandIntro } from '@/components/brand-intro'
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [readyToken, setReadyToken] = useState<string | null>(null)
+  const [showIntro, setShowIntro] = useState(() => !brandIntroJustPlayed())
 
   useEffect(() => {
     let revision = 0
@@ -34,6 +37,17 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
     }
   }, [router])
 
+  useEffect(() => {
+    if (!showIntro) return
+    if (!localStorage.getItem('authToken')) {
+      setShowIntro(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowIntro(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [showIntro])
+
+  if (showIntro) return <BrandIntro />
   if (!readyToken) {
     return <div className="p-4 text-sm text-neutral-600">Checking authentication…</div>
   }

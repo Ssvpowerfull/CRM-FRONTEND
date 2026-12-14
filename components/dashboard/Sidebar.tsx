@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePermissions } from '@/components/permissions/PermissionsProvider'
 import { canAccessHref, TEAM_ATTENDANCE_ROLES } from '@/lib/access'
 import {
@@ -11,6 +12,8 @@ import {
   type BuiltRbacNavItem,
 } from '@/lib/rbac-nav'
 import { useSidebar } from '@/contexts/SidebarContext'
+import { BrandIntro } from '@/components/brand-intro'
+import { useBrandSignOut } from '@/lib/use-brand-sign-out'
 import {
   LayoutDashboard,
   Truck,
@@ -898,9 +901,9 @@ function applyVendorSectionNav(nav: NavItem[]): NavItem[] {
 function applyExecutiveSidebarOrder(nav: NavItem[]): NavItem[] {
   const preferred = [
     'Dashboard',
+    'Leads',
     'DC',
     'Clients',
-    'Leads',
     'Leave Management',
     'Stock Returns',
     'Payments',
@@ -1060,7 +1063,7 @@ function mergeNavExtras(base: NavItem[], extras: NavItem[]): NavItem[] {
 }
 
 export function Sidebar() {
-  const router = useRouter()
+  const { leaving, signOut } = useBrandSignOut()
   const pathname = usePathname()
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [user, setUser] = useState<{ _id?: string; name?: string; email?: string; role?: string } | null>(null)
@@ -1706,22 +1709,6 @@ export function Sidebar() {
     })
   }, [pathname, navReady, isEmployee, isManager, isCoordinator, isSeniorCoordinator])
 
-  const signOut = () => {
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('authToken')
-        localStorage.removeItem('authUser')
-      }
-      router.push('/auth/login')
-    } catch (error) {
-      console.error('Error during sign out:', error)
-      // Fallback: redirect using window.location
-      if (typeof window !== 'undefined') {
-        window.location.href = '/auth/login'
-      }
-    }
-  }
-
   const toggle = (label: string) => {
     setOpen((o) => {
       const willOpen = !o[label]
@@ -1743,28 +1730,31 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Sidebar — AmenityForge green accent */}
       <aside
-        className={`${sidebarOpen ? 'w-64' : 'w-16'} shrink-0 flex h-[100dvh] md:h-full flex-col overflow-hidden bg-[#0b1210] text-white fixed inset-y-0 left-0 z-50 md:static md:z-auto border-r border-[#16A34A]/25 shadow-[4px_0_24px_rgba(0,0,0,0.12)] transition-[width] duration-300 ease-out`}
+        className={`${sidebarOpen ? 'w-64' : 'w-16'} shrink-0 flex h-[100dvh] md:h-full flex-col overflow-hidden bg-[#DCFCE7] text-[#14532D] fixed inset-y-0 left-0 z-50 md:static md:z-auto border-r border-[#86EFAC] shadow-[4px_0_24px_rgba(0,0,0,0.06)] transition-[width] duration-300 ease-out`}
       >
+        <div className={`shrink-0 border-b border-[#86EFAC] ${sidebarOpen ? 'px-4 py-3' : 'px-0 py-3'} hidden md:flex items-center ${sidebarOpen ? 'gap-2' : 'justify-center'}`}>
+          <Image src="/viswam-logo.png" alt="Viswam EduTech" width={36} height={36} className="h-9 w-9 shrink-0 object-contain" />
+          {sidebarOpen ? <span className="text-sm font-bold leading-tight text-[#14532D]">Viswam EduTech</span> : null}
+        </div>
         {/* User profile */}
-        <div className={`shrink-0 py-4 border-b border-white/15 ${sidebarOpen ? 'px-4' : 'px-0'} hidden md:block`}>
+        <div className={`shrink-0 py-4 border-b border-[#86EFAC] ${sidebarOpen ? 'px-4' : 'px-0'} hidden md:block`}>
           {sidebarOpen ? (
             <div className="flex items-center gap-3">
-              <div className="relative w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 ring-2 ring-white/35">
+              <div className="relative w-10 h-10 rounded-xl bg-[#F97316] flex items-center justify-center text-sm font-semibold text-white flex-shrink-0">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-sm truncate text-white">{user?.name || 'User'}</div>
-                <div className="text-[11px] text-white/80 flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] shadow-[0_0_6px_rgba(22,163,74,0.8)]" />
+                <div className="font-semibold text-sm truncate text-[#14532D]">{user?.name || 'User'}</div>
+                <div className="text-[11px] text-[#166534] flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FACC15] shadow-[0_0_6px_rgba(250,204,21,0.8)]" />
                   <span>Active</span>
                 </div>
               </div>
             </div>
           ) : (
             <div className="flex justify-center">
-              <div className="w-10 h-10 rounded-xl bg-white/25 flex items-center justify-center text-sm font-semibold text-white ring-2 ring-white/35">
+              <div className="w-10 h-10 rounded-xl bg-[#F97316] flex items-center justify-center text-sm font-semibold text-white">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
             </div>
@@ -1773,23 +1763,23 @@ export function Sidebar() {
 
         {/* Nav header + collapse */}
         <div
-          className={`shrink-0 py-3 border-b border-white/15 hidden md:flex items-center ${sidebarOpen ? 'px-4 justify-between' : 'px-0 justify-center'} relative`}
+          className={`shrink-0 py-3 border-b border-[#86EFAC] hidden md:flex items-center ${sidebarOpen ? 'px-4 justify-between' : 'px-0 justify-center'} relative`}
         >
           {sidebarOpen && (
-            <div className="text-[10px] tracking-[0.2em] text-white/60 font-semibold uppercase">
+            <div className="text-[10px] tracking-[0.2em] text-[#166534] font-semibold uppercase">
               Navigation
             </div>
           )}
           <button
             onClick={toggleSidebar}
-            className={`text-white/50 p-2 rounded-lg hover:bg-white/15 hover:text-white transition-all duration-200 flex-shrink-0 ${sidebarOpen ? '' : ''}`}
+            className={`text-[#166534] p-2 rounded-lg hover:bg-[#F97316]/15 hover:text-[#9A3412] transition-all duration-200 flex-shrink-0 ${sidebarOpen ? '' : ''}`}
             aria-label="Toggle sidebar"
           >
             {sidebarOpen ? <X size={16} /> : <Menu size={16} />}
           </button>
         </div>
 
-        <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden dashboard-sidebar-scroll bg-[#0b1210] py-2">
+        <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden dashboard-sidebar-scroll bg-[#DCFCE7] py-2">
         <ul className="block gap-0 px-2">
           {!navReady
             ? Array.from({ length: 6 }).map((_, i) => (
@@ -1806,7 +1796,7 @@ export function Sidebar() {
             finalNav.map((item, index) => (
             <li
               key={`${item.label}-${item.href || 'group'}-${index}`}
-              className={`w-full ${item.label === 'Sign out' ? 'mt-3 pt-3 border-t border-white/15' : ''}`}
+              className={`w-full ${item.label === 'Sign out' ? 'mt-3 pt-3 border-t border-[#86EFAC]' : ''}`}
               data-item={item.label}
             >
               {item.children && item.children.length > 0 ? (
@@ -1831,12 +1821,12 @@ export function Sidebar() {
                         toggle(item.label)
                       }
                     }}
-                    className={`w-full flex items-center text-white/75 py-2.5 rounded-lg font-medium transition-all duration-200 group ${
+                    className={`w-full flex items-center text-[#14532D] py-2.5 rounded-lg font-medium transition-all duration-200 group ${
                       sidebarOpen ? 'px-3 gap-2.5 justify-start' : 'px-0 justify-center'
                     } ${
                       hasActiveChild(pathname, item.children)
-                        ? `bg-[#16A34A]/20 text-white ${sidebarOpen ? 'border-l-[3px] border-[#16A34A] pl-[10px]' : ''}`
-                        : `hover:bg-white/10 hover:text-white ${sidebarOpen ? 'border-l-[3px] border-transparent' : ''}`
+                        ? `bg-[#F97316] text-white ${sidebarOpen ? 'border-l-[3px] border-[#F97316] pl-[10px]' : ''}`
+                        : `hover:bg-[#F97316]/15 ${sidebarOpen ? 'border-l-[3px] border-transparent' : ''}`
                     }`}
                     title={!sidebarOpen ? item.label : ''}
                   >
@@ -1845,8 +1835,8 @@ export function Sidebar() {
                         size={18}
                         className={`flex-shrink-0 transition-colors ${
                           hasActiveChild(pathname, item.children)
-                            ? 'text-[#4ade80]'
-                            : 'text-white/55 group-hover:text-[#4ade80]'
+                            ? 'text-white'
+                            : 'text-[#166534] group-hover:text-[#9A3412]'
                         }`}
                       />
                     )}
@@ -1855,7 +1845,7 @@ export function Sidebar() {
                         <span className="text-[13px] flex-1 text-left">{item.label}</span>
                         <ChevronDown
                           size={14}
-                          className={`text-white/40 shrink-0 transition-transform duration-200 ${
+                          className={`${hasActiveChild(pathname, item.children) ? 'text-white' : 'text-[#166534]'} shrink-0 transition-transform duration-200 ${
                             open[item.label] ? 'rotate-0' : '-rotate-90'
                           }`}
                         />
@@ -1879,7 +1869,7 @@ export function Sidebar() {
                         open[item.label] ? 'max-h-[min(24rem,70vh)] opacity-100' : 'max-h-0 opacity-0'
                       }`}
                     >
-                      <ul className="ml-3 mt-1 mb-2 space-y-0.5 border-l-2 border-white/25 pl-2">
+                      <ul className="ml-3 mt-1 mb-2 space-y-0.5 border-l-2 border-[#86EFAC] pl-2">
                         {item.children.map((c) => {
                           const isActive = isChildRouteActive(pathname, c.href, item.children)
 
@@ -1889,14 +1879,14 @@ export function Sidebar() {
                                 href={c.href || '#'}
                                 className={`flex items-center gap-2 text-[12.5px] px-2.5 py-2 rounded-md font-medium transition-all duration-150 ${
                                   isActive
-                                    ? 'bg-[#16A34A]/25 text-white border-l-2 border-[#16A34A]'
-                                    : 'text-white/70 hover:bg-white/10 hover:text-white'
+                                    ? 'bg-[#F97316] text-white border-l-2 border-[#F97316]'
+                                    : 'text-[#14532D] hover:bg-[#F97316]/15'
                                 }`}
                               >
                                 {c.icon && typeof c.icon === 'function' && (
                                   <c.icon
                                     size={14}
-                                    className={`flex-shrink-0 ${isActive ? 'text-[#4ade80]' : 'text-white/50'}`}
+                                    className={`flex-shrink-0 ${isActive ? 'text-white' : 'text-[#166534]'}`}
                                   />
                                 )}
                                 <span>{c.label}</span>
@@ -1915,6 +1905,7 @@ export function Sidebar() {
                     onMouseEnter={() => !sidebarOpen && setHoveredItem(item.label)}
                     onMouseLeave={() => setHoveredItem(null)}
                   >
+                    {leaving ? <BrandIntro /> : null}
                     <button 
                       onClick={signOut} 
                       className={`w-full flex items-center justify-center text-red-400/70 py-2.5 rounded-lg hover:bg-red-500/10 hover:text-red-400 font-medium transition-all duration-200 group ${
@@ -1945,12 +1936,12 @@ export function Sidebar() {
                   >
                     <Link 
                       href={item.href || '#'} 
-                      className={`w-full flex items-center text-white/75 py-2.5 rounded-lg font-medium transition-all duration-200 group ${
+                      className={`w-full flex items-center text-[#14532D] py-2.5 rounded-lg font-medium transition-all duration-200 group ${
                         sidebarOpen ? 'px-3 gap-2.5 justify-start' : 'px-0 justify-center'
                       } ${
                         pathname === item.href
-                          ? `bg-[#16A34A]/25 text-white ${sidebarOpen ? 'border-l-[3px] border-[#16A34A] pl-[10px]' : ''}`
-                          : `hover:bg-white/10 hover:text-white ${sidebarOpen ? 'border-l-[3px] border-transparent' : ''}`
+                          ? `bg-[#F97316] text-white ${sidebarOpen ? 'border-l-[3px] border-[#F97316] pl-[10px]' : ''}`
+                          : `hover:bg-[#F97316]/15 ${sidebarOpen ? 'border-l-[3px] border-transparent' : ''}`
                       }`}
                       title={!sidebarOpen ? item.label : ''}
                     >
@@ -1958,13 +1949,13 @@ export function Sidebar() {
                         <item.icon
                           size={18}
                           className={`flex-shrink-0 transition-colors ${
-                            pathname === item.href ? 'text-[#4ade80]' : 'text-white/55 group-hover:text-[#4ade80]'
+                            pathname === item.href ? 'text-white' : 'text-[#166534] group-hover:text-[#9A3412]'
                           }`}
                         />
                       )}
                       {sidebarOpen && (
                         <span className={`text-[13px] transition-colors ${
-                          pathname === item.href ? 'text-white' : 'text-white/70 group-hover:text-white'
+                          pathname === item.href ? 'text-white' : 'text-[#14532D]'
                         }`}>{item.label}</span>
                       )}
                     </Link>
