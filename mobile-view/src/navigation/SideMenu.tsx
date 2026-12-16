@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { displayRoleName } from '../lib/roleLabels';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,6 @@ import { iconForSection } from '../config/moduleIcons';
 import { navigateRoot } from './navigationRef';
 import { getRoleFlags } from '../utils/roles';
 import { confirmLogout } from '../utils/confirmLogout';
-import { colors } from '../theme/colors';
 
 type IonName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -74,6 +73,10 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
       <View style={styles.root}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close menu" />
         <Animated.View style={[styles.panel, { width: WIDTH, transform: [{ translateX: x }], paddingTop: insets.top }]}>
+          <View style={styles.brand}>
+            <Image source={require('../../assets/logo-login.png')} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="Viswam EduTech" />
+            <Text style={styles.brandName}>Viswam EduTech</Text>
+          </View>
           <View style={styles.profile}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
@@ -83,13 +86,13 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
               {user?.role ? <Text style={styles.role} numberOfLines={1}>{displayRoleName(user.role)}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Close menu">
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
+              <Ionicons name="close" size={24} color="#14532D" />
             </TouchableOpacity>
           </View>
 
           <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
             <TouchableOpacity style={styles.section} onPress={() => go('MainTabs')}>
-              <Ionicons name="home-outline" size={20} color={colors.primaryDark} />
+              <Ionicons name="home-outline" size={20} color="#C2410C" />
               <Text style={styles.sectionText}>Home</Text>
             </TouchableOpacity>
             {sections.map((s) => {
@@ -98,12 +101,12 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
               return (
                 <View key={s.title}>
                   <TouchableOpacity
-                    style={styles.section}
+                    style={[styles.section, open && styles.sectionOn]}
                     onPress={() => (single ? go(s.items[0].screen, s.items[0].params) : setOpenTitle(open ? null : s.title))}
                   >
-                    <Ionicons name={iconForSection(s.title) as IonName} size={20} color={colors.primaryDark} />
-                    <Text style={styles.sectionText}>{single ? s.items[0].label : s.title}</Text>
-                    {single ? null : <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />}
+                    <Ionicons name={iconForSection(s.title) as IonName} size={20} color={open ? '#FFFFFF' : '#C2410C'} />
+                    <Text style={[styles.sectionText, open && styles.sectionTextOn]}>{single ? s.items[0].label : s.title}</Text>
+                    {single ? null : <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={open ? '#FFFFFF' : '#166534'} />}
                   </TouchableOpacity>
                   {open && !single
                     ? s.items.map((item, i) => (
@@ -134,7 +137,9 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: colors.backgroundLight,
+    backgroundColor: '#DCFCE7',
+    borderRightWidth: 1,
+    borderRightColor: '#86EFAC',
     shadowColor: '#0F172A',
     shadowOffset: { width: 2, height: 0 },
     shadowOpacity: 0.15,
@@ -147,15 +152,20 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#EEF2F7',
+    borderBottomColor: '#86EFAC',
   },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 16, fontWeight: '700', color: colors.primaryDark },
-  name: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  role: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
+  brandLogo: { width: 36, height: 36 },
+  brandName: { fontSize: 16, fontWeight: '800', color: '#14532D' },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#F97316', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  name: { fontSize: 16, fontWeight: '700', color: '#14532D' },
+  role: { fontSize: 12, color: '#166534', marginTop: 2 },
   section: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 },
-  sectionText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  item: { paddingLeft: 48, paddingRight: 16, minHeight: 42, justifyContent: 'center' },
-  itemText: { fontSize: 14, color: colors.textSecondary },
-  logout: { marginTop: 8, borderTopWidth: 1, borderTopColor: '#EEF2F7' },
+  sectionOn: { backgroundColor: '#F97316' },
+  sectionText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#14532D' },
+  sectionTextOn: { color: '#FFFFFF' },
+  item: { paddingLeft: 48, paddingRight: 16, minHeight: 42, justifyContent: 'center', backgroundColor: '#FFEDD5' },
+  itemText: { fontSize: 14, color: '#9A3412' },
+  logout: { marginTop: 8, borderTopWidth: 1, borderTopColor: '#86EFAC' },
 });

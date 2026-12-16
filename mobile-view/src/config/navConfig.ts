@@ -137,6 +137,15 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
   if (isExecutive || role === 'Sales BDE') {
     return [
       {
+        title: 'Leads',
+        items: [
+          { label: 'Add Lead', screen: 'LeadAdd' },
+          { label: 'Followup Leads', screen: 'LeadFollowup' },
+          { label: 'My Schools', screen: 'MySchools' },
+          { label: 'School Visits', screen: 'SchoolVisits' },
+        ],
+      },
+      {
         title: 'DC',
         items: [
           { label: 'Create Sale', screen: 'DCCreateSale' },
@@ -150,15 +159,6 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
           { label: 'My Clients', screen: 'DCClient', params: { view: 'clients' } },
           { label: 'Renewal', screen: 'LeadsRenewalList' },
           { label: 'Term-Wise DC', screen: 'DCTermWise' },
-        ],
-      },
-      {
-        title: 'Leads',
-        items: [
-          { label: 'Add Lead', screen: 'LeadAdd' },
-          { label: 'Followup Leads', screen: 'LeadFollowup' },
-          { label: 'My Schools', screen: 'MySchools' },
-          { label: 'School Visits', screen: 'SchoolVisits' },
         ],
       },
       // No Payments menu for the BDE: payments are added from each school's page (My Orders / My Clients).
@@ -193,6 +193,13 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         items: [{ label: 'BDEs', screen: 'ExecutiveManagerExecutives' }],
       },
       {
+        title: 'Leads',
+        items: [
+          { label: 'Add Lead', screen: 'LeadAdd' },
+          { label: 'Followup Leads', screen: 'LeadFollowup' },
+        ],
+      },
+      {
         // Same day-to-day DC, client and lead work as the BDEs they supervise (web menu).
         title: 'DC',
         items: [
@@ -209,13 +216,6 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
           { label: 'Term-Wise DC', screen: 'DCTermWise' },
           { label: 'Closed Sales', screen: 'DCClosed' },
           { label: 'PO Edit Request', screen: 'ClientsClosedSales' },
-        ],
-      },
-      {
-        title: 'Leads',
-        items: [
-          { label: 'Add Lead', screen: 'LeadAdd' },
-          { label: 'Followup Leads', screen: 'LeadFollowup' },
         ],
       },
       {
