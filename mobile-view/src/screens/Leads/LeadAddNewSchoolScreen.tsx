@@ -21,13 +21,6 @@ import { WebInput, WebButton, WebSelect, WebLabel } from '../../ui/WebPrimitives
 import MessageBanner from '../../components/MessageBanner';
 import { getCurrentLocation } from '../../services/location';
 import {
-  FIELD_APPROVAL_LABELS,
-  fieldApprovalRejectedText,
-  fieldApprovalWaitingText,
-  fieldPermissionStateOf,
-  type FieldDayState,
-} from '../../components/SchoolVisitActions';
-import {
   LEAD_PRODUCT_STATUSES,
   validateLeadStyleProducts,
   chanceForStatus,
@@ -81,8 +74,6 @@ function parseFollowUpDate(s: string): string | undefined {
 export default function LeadAddNewSchoolScreen({ navigation }: any) {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'Super Admin' || Boolean((user as any)?.isSuperAdmin);
-  /** Admin and Super Admin create from anywhere. Their lead does not record a field stop or expense. */
-  const isOfficeCreator = user?.role === 'Admin' || isSuperAdmin;
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string; zone?: string; cluster?: string }[]>([]);
   const [form, setForm] = useState({
     school_type: 'New',
@@ -177,9 +168,8 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
   }, [user?._id]);
 
   // The school's GPS point is taken from the phone (the BDE is at the school) and saved with the
-  // lead; Latitude / Longitude are not shown on the form. Admin and Super Admin do not use it.
+  // lead; Latitude / Longitude are not shown on the form.
   useEffect(() => {
-    if (isOfficeCreator) return;
     let active = true;
     getCurrentLocation()
       .then((p) => {
@@ -189,7 +179,7 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
     return () => {
       active = false;
     };
-  }, [isOfficeCreator]);
+  }, []);
 
 
   useEffect(() => {
@@ -419,33 +409,17 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
       return;
     }
 
-    if (!isOfficeCreator) {
-      let today: FieldDayState = null;
-      try {
-        today = await apiService.get('/field-day/today');
-      } catch (error: any) {
-        setErrorMessage(error?.message || 'Could not check school check-out status. Try again.');
-        return;
-      }
-      const permission = fieldPermissionStateOf(today);
-      if (permission === 'no_day') {
-        setErrorMessage('Start Day first to create a new school lead (needed for travel expense).');
-        return;
-      }
-      if (permission === 'pending') {
-        setErrorMessage(fieldApprovalWaitingText(today));
-        return;
-      }
-      if (permission === 'required' || permission === 'rejected') {
-        setErrorMessage(permission === 'rejected' ? fieldApprovalRejectedText(today) : FIELD_APPROVAL_LABELS.needed);
-        return;
-      }
+    try {
+      const today = await apiService.get('/field-day/today');
       if (today?.openVisit) {
         setErrorMessage(
           `Check out of ${today.openVisit.schoolName || 'the current school'} first, then create this lead.`,
         );
         return;
       }
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'Could not check school check-out status. Try again.');
+      return;
     }
 
     void createLeadWithExpense();
@@ -472,11 +446,10 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
           };
         });
 
-      let here: { latitude: number; longitude: number; accuracy?: number } | null = null;
-      if (!isOfficeCreator) {
-        here = await getCurrentLocation();
-        setForm((f) => ({ ...f, latitude: String(here!.latitude), longitude: String(here!.longitude) }));
-      }
+      const here = await getCurrentLocation();
+      const latitude = here.latitude;
+      const longitude = here.longitude;
+      setForm((f) => ({ ...f, latitude: String(here.latitude), longitude: String(here.longitude) }));
 
       // Same payload as web new-school (no lead_status / priority: the backend derives them).
       const payload: Record<string, unknown> = {
@@ -497,15 +470,8 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
         area: form.area || undefined,
         mandal: form.mandal || undefined,
         cluster: form.cluster || undefined,
-        ...(here
-          ? {
-              latitude: here.latitude,
-              longitude: here.longitude,
-              accuracy: here.accuracy,
-              expenseVisit: true,
-              vehicle: 'Bike',
-            }
-          : {}),
+        latitude,
+        longitude,
         zone: form.zone || undefined,
         branches: form.branches ? Number(form.branches) : undefined,
         no_of_branches: form.branches ? Number(form.branches) : undefined,
@@ -522,10 +488,7 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
 
       await apiService.post('/dc-orders/create', payload);
       setErrorMessage(null);
-      Alert.alert(
-        'Lead created',
-        isOfficeCreator ? 'New school lead created successfully.' : 'New school lead created and checked out.',
-      );
+      Alert.alert('Lead created', 'New school lead created successfully.');
       if (typeof navigation.replace === 'function') navigation.replace('LeadFollowup');
       else navigation.navigate('LeadFollowup');
     } catch (error: any) {
@@ -947,7 +910,7 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
         ) : null}
 
         <WebButton
-          title={submitting ? 'Creating...' : isOfficeCreator ? 'Create New School Lead' : 'Create Lead & Check Out'}
+          title={submitting ? 'Creating...' : 'Create New School Lead'}
           onPress={handleSubmit}
           loading={submitting}
           disabled={submitting}

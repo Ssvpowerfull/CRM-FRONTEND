@@ -9,7 +9,6 @@ import {
   Alert,
   ActivityIndicator,
   Image,
-  Platform,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAuth } from '../../context/AuthContext';
@@ -35,17 +34,12 @@ const ATTENDANCE_REASONS = [
 export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
   const { user } = useAuth();
   const cameraRef = useRef<CameraView>(null);
-  const webVideoRef = useRef<any>(null);
-  const webStreamRef = useRef<MediaStream | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
-  const [webCameraOn, setWebCameraOn] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [attendanceReason, setAttendanceReason] = useState('employee');
   const [location, setLocation] = useState<{ latitude: number; longitude: number; accuracy?: number } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState('');
-  const [cameraHint, setCameraHint] = useState('');
   const [pincode, setPincode] = useState('');
   const [town, setTown] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -57,7 +51,6 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
 
   const locate = async () => {
     setLocating(true);
-    setLocationError('');
     try {
       const loc = await getCurrentLocation();
       setLocation(loc);
@@ -76,11 +69,7 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
       }
       setTown(name || '');
     } catch (error: any) {
-      const message = error?.message || 'Turn on location and try again.';
-      const webHint = Platform.OS === 'web'
-        ? ' In the address bar, click the lock icon and set Location to Allow. On this computer, Windows location must be on.'
-        : '';
-      setLocationError(`${message}${webHint}`);
+      Alert.alert('Location needed', error?.message || 'Turn on location and try again.');
     } finally {
       setLocating(false);
     }
@@ -88,53 +77,9 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
 
   useEffect(() => {
     void locate();
-    return () => {
-      webStreamRef.current?.getTracks().forEach((track) => track.stop());
-    };
   }, []);
 
-  useEffect(() => {
-    const video = webVideoRef.current;
-    if (video && webStreamRef.current) {
-      video.srcObject = webStreamRef.current;
-      video.play?.();
-    }
-  }, [webCameraOn]);
-
-  const allowWebCamera = () => {
-    const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
-    if (!media?.getUserMedia) {
-      setCameraHint('This browser cannot open the camera.');
-      return;
-    }
-    // Start inside the click so the browser shows the camera prompt.
-    media.getUserMedia({ video: { facingMode: 'user' }, audio: false }).then((stream) => {
-      webStreamRef.current = stream;
-      setWebCameraOn(true);
-      setCameraHint('');
-    }).catch(() => {
-      setCameraHint('Camera is blocked. Click the lock icon in the address bar, set Camera to Allow, then tap Allow Camera again.');
-    });
-  };
-
   const takeSelfie = async () => {
-    if (Platform.OS === 'web') {
-      const video = webVideoRef.current;
-      if (!video || !video.videoWidth) return;
-      setCapturing(true);
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext('2d')?.drawImage(video, 0, 0);
-        setPhoto(canvas.toDataURL('image/jpeg', 0.4));
-      } catch {
-        Alert.alert('Error', 'Could not take the selfie. Try again.');
-      } finally {
-        setCapturing(false);
-      }
-      return;
-    }
     if (!cameraRef.current) return;
     setCapturing(true);
     try {
@@ -204,41 +149,12 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
         <View style={styles.cameraBox}>
           {photo ? (
             <Image source={{ uri: photo }} style={styles.camera} />
-          ) : Platform.OS === 'web' ? (
-            webCameraOn ? (
-              React.createElement('video', {
-                ref: webVideoRef,
-                autoPlay: true,
-                playsInline: true,
-                muted: true,
-                style: { width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', transform: 'scaleX(-1)', background: '#E2E8F0' },
-              })
-            ) : (
-              <View style={[styles.camera, styles.center]}>
-                <Text style={[styles.muted, { textAlign: 'center' }]}>
-                  {cameraHint || 'Camera permission is needed for the selfie.'}
-                </Text>
-                <TouchableOpacity style={styles.secondaryBtn} onPress={allowWebCamera}>
-                  <Text style={styles.secondaryText}>Allow Camera</Text>
-                </TouchableOpacity>
-              </View>
-            )
           ) : !permission ? (
             <ActivityIndicator style={styles.camera} />
           ) : !permission.granted ? (
             <View style={[styles.camera, styles.center]}>
-              <Text style={[styles.muted, { textAlign: 'center' }]}>
-                {cameraHint || 'Camera permission is needed for the selfie.'}
-              </Text>
-              <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={async () => {
-                  const result = await requestPermission();
-                  if (!result?.granted) {
-                    setCameraHint('Camera is blocked. Allow camera access for this app in your phone settings, then tap Allow Camera again.');
-                  }
-                }}
-              >
+              <Text style={[styles.muted, { textAlign: 'center' }]}>Camera permission is needed for the selfie.</Text>
+              <TouchableOpacity style={styles.secondaryBtn} onPress={requestPermission}>
                 <Text style={styles.secondaryText}>Allow Camera</Text>
               </TouchableOpacity>
             </View>
@@ -246,7 +162,7 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
             <CameraView ref={cameraRef} style={styles.camera} facing="front" />
           )}
         </View>
-        {(Platform.OS === 'web' ? webCameraOn : permission?.granted) && (
+        {permission?.granted && (
           photo ? (
             <TouchableOpacity style={styles.secondaryBtn} onPress={() => setPhoto(null)}>
               <Text style={styles.secondaryText}>Retake Selfie</Text>
@@ -260,9 +176,7 @@ export default function DailySelfieCheckInScreen({ onDone, onClose }: { onDone: 
 
         {!locating && !location ? (
           <View style={styles.warnRow}>
-            <Text style={[styles.warnText, { flex: 1 }]}>
-              {locationError || 'Could not get your location. Turn on GPS, then tap Try again.'}
-            </Text>
+            <Text style={[styles.warnText, { flex: 1 }]}>Could not get your location. Turn on GPS, then tap Try again.</Text>
             <TouchableOpacity style={styles.smallBtn} onPress={locate}>
               <Text style={styles.secondaryText}>Try again</Text>
             </TouchableOpacity>

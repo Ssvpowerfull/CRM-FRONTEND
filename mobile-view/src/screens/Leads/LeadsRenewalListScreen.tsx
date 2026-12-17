@@ -18,6 +18,7 @@ import ScreenShell, { PageSection } from '../../ui/ScreenShell';
 import { WebInput, WebButton, WebSelect, WebLabel } from '../../ui/WebPrimitives';
 import { Card, CardTitle, Badge, InfoRow, ActionRow, EmptyState, SectionTitle, toneFor, type Tone } from '../../ui/Kit';
 import { navigateRoot } from '../../navigation/navigationRef';
+import { DueRenewalsCard, type DueRenewalRow } from '../../components/clients/DueRenewalsCard';
 import { RenewalBucketsCard } from '../../components/clients/RenewalBucketsCard';
 import { ContractEditor } from '../../components/clients/ContractEditor';
 import {
@@ -340,7 +341,6 @@ export default function LeadsRenewalListScreen() {
     return () => clearTimeout(timer);
   }, [schoolQuery, runSchoolSearch]);
 
-  /** Select school → create/open renewal lead → Lead (follow-up) page. */
   const openSchoolOnLeadPage = async (row: DcOrderRow) => {
     setSearchResults([]);
     setSchoolQuery(row.school_name || '');
@@ -592,6 +592,22 @@ export default function LeadsRenewalListScreen() {
         }}
       />
 
+      <DueRenewalsCard
+        refreshKey={dueRefreshKey}
+        onStartRenewal={async (row: DueRenewalRow) => {
+          try {
+            const res = await apiService.post('/leads/renewal/start', { school_id: row._id });
+            const leadId = String(res?.lead?._id || '');
+            if (!leadId) throw new Error('Renewal lead was not created.');
+            if (!navigateRoot('LeadFollowup', { leadId, open: '1' })) {
+              Alert.alert('Lead ready', 'Open Follow-up Leads to continue this renewal.');
+            }
+          } catch (e: any) {
+            Alert.alert('Error', e?.response?.data?.message || e?.message || 'Could not open renewal.');
+          }
+        }}
+      />
+
       <PageSection title="Search school to renew">
         <Text style={styles.hint}>
           Pick a school to open the Lead page. Previous products use Renewal / Not Renewal; other products use Hot / Warm.
@@ -621,11 +637,7 @@ export default function LeadsRenewalListScreen() {
             </Text>
           </TouchableOpacity>
         ))}
-        <WebButton
-          title="New school? Use Add Lead"
-          variant="outline"
-          onPress={() => navigateRoot('LeadAdd')}
-        />
+        <WebButton title="New school? Use Add Lead" variant="outline" onPress={() => navigateRoot('LeadAdd')} />
       </PageSection>
 
       <SectionTitle>{`Active leads (${leads.length})`}</SectionTitle>
@@ -706,15 +718,8 @@ export default function LeadsRenewalListScreen() {
             ) : null}
 
             <ActionRow>
-              <TouchableOpacity
-                style={[styles.actBtn, styles.actPrimary]}
-                onPress={() => {
-                  if (!navigateRoot('LeadFollowup', { leadId: lead._id, open: '1' })) {
-                    openUpdateModal(lead);
-                  }
-                }}
-              >
-                <Text style={styles.actPrimaryText}>Open Lead page</Text>
+              <TouchableOpacity style={[styles.actBtn, styles.actPrimary]} onPress={() => openUpdateModal(lead)}>
+                <Text style={styles.actPrimaryText}>Create Follow-up</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.actBtn} onPress={() => navigateRoot('LeadEdit', { id: lead._id })}>
                 <Text style={styles.actText}>Edit Details</Text>
