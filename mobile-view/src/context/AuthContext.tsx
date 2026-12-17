@@ -26,6 +26,8 @@ interface AuthContextType {
   completePasswordChange: (token: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
+  /** Bumps after a real sign-in or sign-out so the logo can play again. */
+  gate: number;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -36,6 +38,7 @@ let sessionUser: User | null = null;
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<User | null>(sessionUser);
   const [loading, setLoading] = useState(!sessionUser);
+  const [gate, setGate] = useState(0);
   const activeToken = useRef('');
 
   const setUser = (next: User | null) => {
@@ -104,6 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeToken.current = token;
         apiService.setToken(token);
         setUser(authenticatedUser);
+        setGate((current) => current + 1);
       });
     } catch (error: any) {
       console.error('Login error:', {
@@ -130,6 +134,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const clearing = clearCredentials();
     activeToken.current = '';
     setUser(null);
+    setGate((current) => current + 1);
     apiService.setToken('');
     await clearing;
   };
@@ -137,7 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isFirstTime = user ? !user.hasCompletedFirstTimeSetup : false;
 
   return (
-    <AuthContext.Provider value={{ user, isFirstTime, loading, login, completePasswordChange, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, isFirstTime, loading, login, completePasswordChange, logout, checkAuth, gate }}>
       {children}
     </AuthContext.Provider>
   );

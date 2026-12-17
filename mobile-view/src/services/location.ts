@@ -15,9 +15,35 @@ export class LocationPermissionError extends Error {
   }
 }
 
+/** Browser location. Called directly so a click still shows the permission prompt. */
+function getWebLocation(): Promise<LocationData> {
+  return new Promise((resolve, reject) => {
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    if (!geo) {
+      reject(new LocationPermissionError());
+      return;
+    }
+    geo.getCurrentPosition(
+      (pos) => resolve({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: pos.coords.accuracy ?? undefined,
+      }),
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) reject(new LocationPermissionError());
+        else reject(new Error('Could not get your location. Turn on GPS / Location, move near a window and try again.'));
+      },
+      { enableHighAccuracy: false, timeout: 30000, maximumAge: 300000 },
+    );
+  });
+}
+
 export const getCurrentLocation = async (
   { requestPermission = true }: { requestPermission?: boolean } = {},
 ): Promise<LocationData> => {
+  if (typeof navigator !== 'undefined' && typeof document !== 'undefined' && navigator.geolocation) {
+    return getWebLocation();
+  }
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     let permission = await Location.getForegroundPermissionsAsync();

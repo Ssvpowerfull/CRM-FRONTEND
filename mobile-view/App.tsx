@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { rootNavigationRef } from './src/navigation/navigationRef';
@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { stopDayTracking } from './src/services/tracking';
+import BrandIntro from './src/components/BrandIntro';
 import LoginScreen from './src/screens/Auth/LoginScreen';
 import FirstTimeAttendanceScreen from './src/screens/Attendance/FirstTimeAttendanceScreen';
 import CheckInGate from './src/components/CheckInGate';
@@ -501,7 +502,25 @@ function AuthenticatedStack() {
 }
 
 function AppNavigator() {
-  const { user, loading } = useAuth();
+  const { user, loading, gate } = useAuth();
+  const [intro, setIntro] = useState(true);
+  const [introKey, setIntroKey] = useState(0);
+  const seenGate = useRef(0);
+
+  if (gate !== seenGate.current) {
+    const previous = seenGate.current;
+    seenGate.current = gate;
+    if (previous !== 0 || !intro) {
+      setIntro(true);
+      setIntroKey(gate);
+    }
+  }
+
+  useEffect(() => {
+    if (!intro) return undefined;
+    const timer = setTimeout(() => setIntro(false), 2000);
+    return () => clearTimeout(timer);
+  }, [intro, introKey]);
 
   useEffect(() => {
     // GPS follows the day: CheckInGate starts it at Start Day and AttendanceCard stops it at End Day.
@@ -518,6 +537,7 @@ function AppNavigator() {
 
   return (
     <View style={{ flex: 1 }}>
+      {intro ? <BrandIntro key={introKey} /> : (
       <NavigationContainer ref={rootNavigationRef}>
         <StatusBar style="dark" />
         {user?.mustChangePassword ? (
@@ -526,7 +546,8 @@ function AppNavigator() {
           </Stack.Navigator>
         ) : user ? <TermsGate><CheckInGate><AuthenticatedStack /></CheckInGate></TermsGate> : <AuthStack />}
       </NavigationContainer>
-      {loading && !user ? (
+      )}
+      {loading && !user && !intro ? (
         <View
           pointerEvents="none"
           style={[StyleSheet.absoluteFillObject, styles.loadingOverlay]}

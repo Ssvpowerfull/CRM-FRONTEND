@@ -31,6 +31,8 @@ type TimelineEntry = {
   longitude?: number;
   exitLatitude?: number;
   exitLongitude?: number;
+  /** Closed in the same submit that created the school lead. */
+  createdLead?: boolean;
 };
 type Activity = { subject?: string; term?: string; level?: string; participants?: number; remarks?: string };
 type OpenVisit = {
@@ -362,14 +364,16 @@ export default function FieldDayScreen() {
           <Text style={styles.cardTitle}>Today</Text>
           {summary.timeline.map((e) => (
             <View key={`${e.kind}-${e.id}`} style={styles.timelineRow}>
-              <Text style={styles.timelineIcon}>{e.kind === 'trip' ? '🛵' : e.kind === 'lead' ? '📝' : '🏫'}</Text>
+              <Text style={styles.timelineIcon}>{e.kind === 'trip' ? '🛵' : e.createdLead || e.kind === 'lead' ? '📝' : '🏫'}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={styles.timelineTitle}>
                   {e.kind === 'trip'
                     ? `Trip ${e.sequence || ''}`
-                    : e.kind === 'lead'
-                      ? `${e.schoolName} · Lead created`
-                      : `${e.schoolName} · ${e.active ? 'Checked in' : 'Checked out'}`}
+                    : e.createdLead
+                      ? `${e.schoolName} · Created lead and checked out`
+                      : e.kind === 'lead'
+                        ? `${e.schoolName} · Lead created`
+                        : `${e.schoolName} · ${e.active ? 'Checked in' : 'Checked out'}`}
                 </Text>
                 <Text style={styles.muted}>
                   {e.kind === 'lead'
