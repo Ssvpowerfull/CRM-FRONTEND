@@ -45,7 +45,8 @@ type PermissionRow = {
 
 export default function RolesPermissionsPage() {
   const router = useRouter()
-  const { isSuperAdmin, rbacActive, refreshPermissions } = usePermissions()
+  const { user, isSuperAdmin, rbacActive, refreshPermissions } = usePermissions()
+  const canManageRoles = isSuperAdmin || user?.role === 'Admin'
   const [refreshingPerms, setRefreshingPerms] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -78,8 +79,8 @@ export default function RolesPermissionsPage() {
   }, [])
 
   useEffect(() => {
-    if (!isSuperAdmin) {
-      toast.error('Super Admin access required')
+    if (!canManageRoles) {
+      toast.error('Admin access required')
       router.replace('/dashboard')
       return
     }
@@ -93,7 +94,7 @@ export default function RolesPermissionsPage() {
         setLoading(false)
       }
     })()
-  }, [isSuperAdmin, router, loadRoles, loadCatalog])
+  }, [canManageRoles, router, loadRoles, loadCatalog])
 
   useEffect(() => {
     if (!selectedId) return
@@ -186,7 +187,7 @@ export default function RolesPermissionsPage() {
     }
   }
 
-  if (!isSuperAdmin) {
+  if (!canManageRoles) {
     return null
   }
 

@@ -466,7 +466,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         { label: 'All Created DCs', screen: 'DCAdminMy', icon: '📋' },
         { label: 'Closed Sales', screen: 'DCClosed', icon: '✅' },
         { label: 'Saved DC', screen: 'DCSaved', icon: '💾' },
-        ...(isSuperAdmin ? [{ label: 'Pending DC', screen: 'DCPending', icon: '⏳' }] : []),
+        ...(isSuperAdmin || role === 'Admin' ? [{ label: 'Pending DC', screen: 'DCPending', icon: '⏳' }] : []),
         { label: 'EMP DC', screen: 'DCEmp', icon: '👤' },
       ],
     },
@@ -474,7 +474,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
       title: 'Employees',
       icon: I.employees,
       items: [
-        ...(isSuperAdmin
+        ...(isSuperAdmin || role === 'Admin'
           ? [{ label: 'Assign Managers', screen: 'ExecutiveManagers', icon: '🛡️' }]
           : []),
         { label: 'New Employee', screen: 'EmployeeNew', icon: '➕' },
@@ -482,7 +482,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         { label: 'Active Employees', screen: 'EmployeesActive', icon: '👥' },
         { label: 'Team Attendance', screen: 'AttendanceRoster', icon: '🕒' },
         { label: 'Inactive Employees', screen: 'EmployeesInactive', icon: '🚫' },
-        ...(isSuperAdmin
+        ...(isSuperAdmin || role === 'Admin'
           ? [
               { label: 'Assign Areas', screen: 'ExecutivesAssignAreas', icon: '📍' },
               { label: 'Zones', screen: 'EmployeesZones', icon: '🗺️' },
@@ -613,6 +613,17 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
 
   sections.push(settingsSection);
 
+  if (role === 'Admin') {
+    sections.splice(1, 0, {
+      title: 'Hierarchy',
+      icon: I.managers,
+      items: [
+        { label: 'Assign Hierarchy', screen: 'HierarchyAssign', icon: '🛡️' },
+        { label: 'Assign Products', screen: 'ProductManagerAssign', icon: '📦' },
+      ],
+    });
+  }
+
   // Super Admin has no operational Leads module; privileged menus are Super Admin only.
   if (isSuperAdmin) {
     sections.splice(1, 0, {
@@ -659,7 +670,7 @@ const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string
     allowed: (r, sa) => sa || ['Admin', 'HR Manager', 'HR Executive'].includes(r),
   },
   { section: 'Employees', link: { label: 'Move Schools', screen: 'EmployeesMoveSchools', icon: '🔀' }, allowed: (r, sa) => sa || r === 'Admin' },
-  { section: 'Employees', link: { label: 'Cluster Schools', screen: 'EmployeesClusterSchools', icon: '🏫' }, allowed: (_r, sa) => sa },
+  { section: 'Employees', link: { label: 'Cluster Schools', screen: 'EmployeesClusterSchools', icon: '🏫' }, allowed: (r, sa) => sa || r === 'Admin' },
   { section: 'Employees', link: { label: 'Chain', screen: 'EmployeesChain', icon: '🔗' }, allowed: (r, sa) => sa || r === 'Admin' },
   {
     section: 'Training & Services',
@@ -677,7 +688,7 @@ const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string
     link: { label: 'Operational Reports', screen: 'ReportsOperational', icon: '📊' },
     allowed: (r, sa) => sa || r === 'Admin' || r === 'Finance Manager' || COORDINATOR_ROLES.has(r),
   },
-  { section: 'Settings', link: { label: 'Roles & Permissions', screen: 'SettingsRoles', icon: '🔐' }, allowed: (_r, sa) => sa },
+  { section: 'Settings', link: { label: 'Roles & Permissions', screen: 'SettingsRoles', icon: '🔐' }, allowed: (r, sa) => sa || r === 'Admin' },
   ...BANK_PAYOUT_LINKS.map((link) => ({ section: 'Bank Payouts', link, allowed: (r: string, sa: boolean) => sa || r === 'Admin' })),
 ];
 

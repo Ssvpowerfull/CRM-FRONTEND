@@ -105,7 +105,7 @@ function canAccessExecutiveManagerOwnRoute(
 }
 
 function canAccessHierarchyPath(user: AuthUserWithPermissions, pathname: string): boolean {
-  if (user.role === 'Super Admin' || user.isSuperAdmin) return true
+  if (user.role === 'Super Admin' || user.role === 'Admin' || user.isSuperAdmin) return true
   if (pathname === '/dashboard/hierarchy') return false
 
   const regionalManager = pathname.match(/^\/dashboard\/hierarchy\/regional-manager\/([^/]+)(?:\/|$)/)
@@ -311,7 +311,7 @@ export function canAccessPath(
   const expenseAccess = expenseApprovalAccess(user, pathname)
   if (expenseAccess !== undefined) return expenseAccess
   if (pathname === '/dashboard/dc/pending' || pathname.startsWith('/dashboard/dc/pending/')) {
-    return user.role === 'Senior Coordinator'
+    return user.role === 'Senior Coordinator' || user.role === 'Admin'
   }
   // A requested DC must be visible to both queues. Coordinators can act on
   // it; Zonal Managers only receive read access to the same queue.

@@ -1582,7 +1582,8 @@ export function Sidebar() {
   // Remove Samples. Bottom order: Reports → Products → Vendor → Settings → Sign out.
   // Keep Clients → All Created DCs (Create Sale lands there after Deal + DC).
   const isSuperAdminNav = user?.role === 'Super Admin' || permUser?.role === 'Super Admin'
-  if (!isSuperAdminNav) {
+  const isAdminNav = user?.role === 'Admin' || permUser?.role === 'Admin'
+  if (!isSuperAdminNav && !isAdminNav) {
     finalNav = finalNav
       .filter((item) => item.label !== 'Hierarchy' && item.label !== 'Product Managers')
       .map((item) => {
@@ -1628,13 +1629,34 @@ export function Sidebar() {
       })
       return { ...item, children }
     })
-  } else if (user?.role === 'Admin' || permUser?.role === 'Admin') {
+  } else if (isAdminNav) {
     finalNav = applyVendorSectionNav(finalNav)
+    finalNav = finalNav.map((item) => {
+      if (item.label !== 'Leads') return item
+      const children = [...(item.children || [])]
+      const leadLinks = [
+        { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
+        { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
+      ]
+      const missing = leadLinks.filter((link) => !children.some((child) => child.href === link.href))
+      return missing.length ? { ...item, children: [...missing, ...children] } : item
+    })
+    finalNav = finalNav.map((item) => {
+      if (item.label !== 'Settings') return item
+      const children = [...(item.children || [])]
+      if (children.some((child) => (child.href || '') === '/dashboard/settings/roles')) return item
+      children.unshift({
+        label: 'Roles & Permissions',
+        href: '/dashboard/settings/roles',
+        icon: Shield,
+      })
+      return { ...item, children }
+    })
   }
 
   // Pending DC is an operational queue owned by the Senior Coordinator.
-  // Super Admin retains the normal system-wide override.
-  if (!isSuperAdminNav && !isSeniorCoordinator) {
+  // Super Admin and Admin retain the normal system-wide override.
+  if (!isSuperAdminNav && !isAdminNav && !isSeniorCoordinator) {
     finalNav = finalNav.map((item) => {
       if (!item.children) return item
       const children = item.children.filter(

@@ -74,7 +74,7 @@ function errMsg(e: any, fallback: string) {
 
 export default function SettingsRolesScreen({ navigation }: any) {
   const { user } = useAuth();
-  const isSuperAdmin = getRoleFlags(user).isSuperAdmin;
+  const canManageRoles = getRoleFlags(user).isSuperAdmin || user?.role === 'Admin';
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export default function SettingsRolesScreen({ navigation }: any) {
   }, []);
 
   useEffect(() => {
-    if (!isSuperAdmin) {
+    if (!canManageRoles) {
       setLoading(false);
       return;
     }
@@ -125,10 +125,10 @@ export default function SettingsRolesScreen({ navigation }: any) {
         setLoading(false);
       }
     })();
-  }, [isSuperAdmin, loadRoles, loadCatalog]);
+  }, [canManageRoles, loadRoles, loadCatalog]);
 
   useEffect(() => {
-    if (!selectedId || !isSuperAdmin) return;
+    if (!selectedId || !canManageRoles) return;
     let cancelled = false;
     setLoadingPerms(true);
     apiService
@@ -145,7 +145,7 @@ export default function SettingsRolesScreen({ navigation }: any) {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, isSuperAdmin]);
+  }, [selectedId, canManageRoles]);
 
   const grouped = useMemo(() => {
     const map: Record<string, PermissionRow[]> = {};
@@ -236,12 +236,12 @@ export default function SettingsRolesScreen({ navigation }: any) {
     );
   };
 
-  if (!isSuperAdmin) {
+  if (!canManageRoles) {
     return (
       <ScreenShell title="Roles & Permissions">
         <View style={styles.denied}>
           <Ionicons name="lock-closed-outline" size={36} color={colors.textMuted} />
-          <Text style={styles.deniedText}>Super Admin access required</Text>
+          <Text style={styles.deniedText}>Admin access required</Text>
           <WebButton
             title="Go back"
             variant="outline"
@@ -411,7 +411,7 @@ export default function SettingsRolesScreen({ navigation }: any) {
               </TouchableOpacity>
             ) : null}
             {roles.length === 0 ? (
-              <Text style={styles.warn}>No roles loaded from API. Check that you are signed in as Super Admin.</Text>
+              <Text style={styles.warn}>No roles loaded from API. Check that you are signed in as Admin.</Text>
             ) : null}
             {createError ? <Text style={styles.errorText}>{createError}</Text> : null}
             <View style={styles.actions}>

@@ -311,8 +311,9 @@ export function buildRbacSidebarNav(
     if (isSa && mod.module === 'samples') continue
 
     let pages = mod.pages
-    // Roles & Permissions is Super Admin only. The page itself rejects every other login.
-    if (!isSa && mod.module === 'settings') {
+    // Roles & Permissions stays on Super Admin and Admin. Other logins do not get that page.
+    const isAdmin = user?.role === 'Admin'
+    if (!isSa && !isAdmin && mod.module === 'settings') {
       pages = pages.filter((page) => page.href !== '/dashboard/settings/roles')
     }
     if (isSa && mod.module === 'product_managers') {
