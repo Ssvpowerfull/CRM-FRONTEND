@@ -704,6 +704,7 @@ const NAV: NavItem[] = [
     label: 'Settings',
     icon: Settings,
     children: [
+      { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
       { label: 'App Dashboard Data Upload', href: '/dashboard/settings/upload' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
@@ -1617,11 +1618,15 @@ export function Sidebar() {
     finalNav = applyVendorSectionNav(finalNav)
     finalNav = applySuperAdminNavOrder(finalNav)
     finalNav = finalNav.map((item) => {
-      if (item.label !== 'Settings' || !item.children) return item
-      return {
-        ...item,
-        children: item.children.filter((c) => (c.href || '') !== '/dashboard/settings/roles'),
-      }
+      if (item.label !== 'Settings') return item
+      const children = [...(item.children || [])]
+      if (children.some((c) => (c.href || '') === '/dashboard/settings/roles')) return item
+      children.unshift({
+        label: 'Roles & Permissions',
+        href: '/dashboard/settings/roles',
+        icon: Shield,
+      })
+      return { ...item, children }
     })
   } else if (user?.role === 'Admin' || permUser?.role === 'Admin') {
     finalNav = applyVendorSectionNav(finalNav)

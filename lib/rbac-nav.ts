@@ -232,6 +232,7 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     module: 'settings',
     label: MODULE_LABELS.settings,
     pages: [
+      { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
       { label: 'App Dashboard Data Upload', href: '/dashboard/settings/upload' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
@@ -310,6 +311,10 @@ export function buildRbacSidebarNav(
     if (isSa && mod.module === 'samples') continue
 
     let pages = mod.pages
+    // Roles & Permissions is Super Admin only. The page itself rejects every other login.
+    if (!isSa && mod.module === 'settings') {
+      pages = pages.filter((page) => page.href !== '/dashboard/settings/roles')
+    }
     if (isSa && mod.module === 'product_managers') {
       pages = pages.filter((page) => page.href === '/dashboard/product-managers')
     }
