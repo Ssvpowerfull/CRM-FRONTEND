@@ -117,7 +117,6 @@ const PAGE_ENTRIES = [
   { href: '/dashboard/products/vendors', module: 'products', resource: 'vendors', label: 'Vendor' },
   // Settings
   { href: '/dashboard/settings/password', module: 'settings', resource: 'password', label: 'Change Password' },
-  { href: '/dashboard/settings/upload', module: 'settings', resource: 'upload', label: 'App Dashboard Data Upload' },
   { href: '/dashboard/settings/sms', module: 'settings', resource: 'sms', label: 'SMS' },
   { href: '/dashboard/settings/backup', module: 'settings', resource: 'backup', label: 'DB Backup' },
   { href: '/dashboard/settings/expenses', module: 'settings', resource: 'expenses', label: 'Expense policy' },

@@ -60,11 +60,11 @@ import {
 import { PJP_ROLES, PJP_TEAM_ROLES } from '@/lib/pjp'
 import { isCoordinatorHiddenPath } from '@/lib/access'
 
-/** My Schools is its own sidebar tab, on every login that already has the page. */
+/** My Schools is the first item under Clients for every login that already has the page. */
 function ensureMySchoolsNav(nav: NavItem[], role: string | undefined, superAdmin: boolean): NavItem[] {
   const href = '/dashboard/leads/my-schools'
   const present = nav.some((item) => item.href === href || item.children?.some((child) => child.href === href))
-  const shouldHave = present || superAdmin || role === 'Admin' || role === 'Super Admin' || role === 'Executive Manager'
+  const shouldHave = present || superAdmin || role === 'Admin' || role === 'Super Admin' || role === 'Executive Manager' || role === 'Executive' || role === 'Sales BDE'
   if (!shouldHave) return nav
 
   const stripped = nav
@@ -75,7 +75,22 @@ function ensureMySchoolsNav(nav: NavItem[], role: string | undefined, superAdmin
     })
     .filter((item) => !(item.label === 'Leads' && item.children && item.children.length === 0))
 
-  const item: NavItem = { label: 'My Schools', href, icon: Building2 }
+  const link = { label: 'My Schools', href, icon: Building2 }
+  const clientsIndex = stripped.findIndex((entry) => entry.label === 'Clients')
+  if (clientsIndex >= 0) {
+    const clients = stripped[clientsIndex]
+    const children = clients.children
+      ? [...clients.children]
+      : clients.href
+        ? [{ label: clients.label, href: clients.href, icon: clients.icon }]
+        : []
+    if (!children.some((child) => child.href === href)) children.unshift(link)
+    const next = [...stripped]
+    next[clientsIndex] = { ...clients, href: undefined, children }
+    return next
+  }
+
+  const item: NavItem = { label: 'Clients', icon: Users, children: [link] }
   const leadsIndex = stripped.findIndex((entry) => entry.label === 'Leads')
   if (leadsIndex >= 0) return [...stripped.slice(0, leadsIndex + 1), item, ...stripped.slice(leadsIndex + 1)]
   const dashboardIndex = stripped.findIndex((entry) => entry.label === 'Dashboard' || entry.href === '/dashboard')
@@ -170,35 +185,48 @@ function ensureExpenseApprovalNav(
 }
 
 /**
- * Attendance (own check-in / check-out) on every login. A role whose menu already links the
- * team roster keeps it as "Team Attendance" next to its own Attendance.
+ * Own attendance is the last item inside Leave Management. Team Attendance stays its own row
+ * for the roles that review other people.
  */
 function ensureAttendanceNav(nav: NavItem[], role: string | undefined): NavItem[] {
   if (NON_EMPLOYEE_NAV_ROLES.has(String(role || ''))) return nav
   const own = '/dashboard/attendance'
   const roster = '/dashboard/employees/attendance'
-  const has = (items: NavItem[] | undefined): boolean =>
-    (items || []).some((item) => item.href === own || has(item.children))
   const teamLabel = <T extends { label: string; href?: string }>(item: T): T =>
     item.href === roster && item.label === 'Attendance' ? { ...item, label: 'Team Attendance' } : item
   const relabel = (items: NavItem[]): NavItem[] =>
     items.map((item) => ({ ...teamLabel(item), ...(item.children ? { children: item.children.map(teamLabel) } : {}) }))
-  let next = relabel(nav)
+  const withoutOwn = relabel(nav).flatMap((item) => {
+    if (item.href === own) return []
+    if (!item.children) return [item]
+    const children = item.children.filter((child) => child.href !== own)
+    if (!children.length && !item.href) return []
+    return [{ ...item, children }]
+  })
+  const attendance = { label: 'Attendance', href: own, icon: Clock }
+  const leaveAt = withoutOwn.findIndex((entry) => entry.label === 'Leave Management')
+  if (leaveAt >= 0) {
+    const leave = withoutOwn[leaveAt]
+    const children = leave.children
+      ? [...leave.children]
+      : leave.href
+        ? [{ label: 'Team Leaves', href: leave.href, icon: Users }]
+        : []
+    if (!children.some((child) => child.href === own)) children.push(attendance)
+    withoutOwn[leaveAt] = { ...leave, href: undefined, icon: leave.icon || CalendarCheck2, children }
+  } else {
+    const at = withoutOwn.findIndex((entry) => entry.label === 'Settings' || entry.label === 'Sign out')
+    const leave: NavItem = { label: 'Leave Management', icon: CalendarCheck2, children: [attendance] }
+    withoutOwn.splice(at < 0 ? withoutOwn.length : at, 0, leave)
+  }
   const hasRoster = (items: NavItem[] | undefined): boolean =>
     (items || []).some((item) => item.href === roster || hasRoster(item.children))
-  // Viewers of other employees' attendance get Team Attendance as well as their own.
-  if (TEAM_ATTENDANCE_ROLES.has(String(role || '')) && !hasRoster(next)) {
-    const at = next.findIndex((entry) => entry.label === 'Settings' || entry.label === 'Sign out')
+  if (TEAM_ATTENDANCE_ROLES.has(String(role || '')) && !hasRoster(withoutOwn)) {
+    const afterLeave = withoutOwn.findIndex((entry) => entry.label === 'Leave Management')
     const team: NavItem = { label: 'Team Attendance', icon: Clock, href: roster }
-    next = at < 0 ? [...next, team] : [...next.slice(0, at), team, ...next.slice(at)]
+    withoutOwn.splice(afterLeave >= 0 ? afterLeave + 1 : withoutOwn.length, 0, team)
   }
-  if (has(next)) return next
-  const item: NavItem = { label: 'Attendance', icon: Clock, href: own }
-  const rosterIndex = next.findIndex((entry) => entry.href === roster)
-  const insertAt = rosterIndex >= 0
-    ? rosterIndex
-    : next.findIndex((entry) => entry.label === 'Settings' || entry.label === 'Sign out')
-  return insertAt < 0 ? [...next, item] : [...next.slice(0, insertAt), item, ...next.slice(insertAt)]
+  return withoutOwn
 }
 
 /**
@@ -377,21 +405,21 @@ function mergeAdvanceIntoExpenses(nav: NavItem[]): NavItem[] {
   return nav.filter((item) => item !== advance).map((item) => (item === expenses ? merged : item))
 }
 
-/** Own attendance and pay slips under "My Data", as in the app's More tab. */
+/** Pay slips sit under My Data. Attendance stays inside Leave Management. */
 function groupMyDataNav(nav: NavItem[], role: string | undefined): NavItem[] {
   if (NON_EMPLOYEE_NAV_ROLES.has(String(role || ''))) return nav
-  const OWN = new Set(['/dashboard/attendance', '/dashboard/payslips'])
+  const OWN = new Set(['/dashboard/payslips'])
   const picked: NonNullable<NavItem['children']> = []
   const rest: NavItem[] = []
   for (const item of nav) {
     if (item.href && OWN.has(item.href) && !item.children) {
-      picked.push({ label: item.href === '/dashboard/attendance' ? 'Attendance' : 'My Pay Slips', href: item.href, icon: item.icon })
+      picked.push({ label: 'My Pay Slips', href: item.href, icon: item.icon })
       continue
     }
     if (item.children) {
       const keep = item.children.filter((c) => {
         if (c.href && OWN.has(c.href)) {
-          picked.push({ label: c.href === '/dashboard/attendance' ? 'Attendance' : 'My Pay Slips', href: c.href, icon: c.icon })
+          picked.push({ label: 'My Pay Slips', href: c.href, icon: c.icon })
           return false
         }
         return true
@@ -579,7 +607,6 @@ const NAV: NavItem[] = [
     icon: Shield,
     children: [
       { label: 'All Managers', href: '/dashboard/executive-managers' },
-      { label: 'Create Manager', href: '/dashboard/executive-managers/new' },
       { label: 'BDEs', href: '/dashboard/executive-managers/executives' },
     ],
   },
@@ -605,7 +632,6 @@ const NAV: NavItem[] = [
     label: 'Trainings & Services',
     icon: GraduationCap,
     children: [
-      { label: 'Add Trainer', href: '/dashboard/training/trainers/new' },
       { label: 'Active Trainers', href: '/dashboard/training/trainers/active' },
       { label: 'Trainers Dashboard', href: '/dashboard/training/dashboard' },
       { label: 'Assign Training/Service', href: '/dashboard/training/assign' },
@@ -706,7 +732,6 @@ const NAV: NavItem[] = [
     children: [
       { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
-      { label: 'App Dashboard Data Upload', href: '/dashboard/settings/upload' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
       { label: 'DB Backup', href: '/dashboard/settings/backup' },
       { label: 'Expense policy', href: '/dashboard/settings/expenses', adminOnly: true },
@@ -941,13 +966,14 @@ function applyExecutiveSidebarOrder(nav: NavItem[]): NavItem[] {
     ],
   })
 
-  // Executive Clients: client work, including renewals.
+  // Executive Clients: My Schools first, then client work including renewals.
   byLabel.set('Clients', {
     label: 'Clients',
     icon: Users,
     children: [
+      { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
       { label: 'My Orders', href: '/dashboard/dc/client-dc?view=orders', icon: FileText },
-          { label: 'My Clients', href: '/dashboard/dc/client-dc?view=clients', icon: Users },
+      { label: 'My Clients', href: '/dashboard/dc/client-dc?view=clients', icon: Users },
       { label: 'Renewal', href: '/dashboard/leads/renewal', icon: RefreshCw },
       { label: 'Term-Wise DC', href: '/dashboard/dc/client-dc/term-wise', icon: FileText },
     ],
@@ -955,16 +981,15 @@ function applyExecutiveSidebarOrder(nav: NavItem[]): NavItem[] {
   // My Clients must not remain as a separate top-level item
   byLabel.delete('My Clients')
 
-  // Leads: the same options as the app (My Schools, School Visits, Sales Collateral).
+  // Leads: Add Lead, Followup, School Visits, Demo Videos (My Schools lives under Clients).
   byLabel.set('Leads', {
     label: 'Leads',
     icon: TrendingUp,
     children: [
-        { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
-        { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
-        { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
-        { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
-        { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
+      { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
+      { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
+      { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
+      { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
     ],
   })
   // Samples are requested inside Emp DC; no separate Request Samples menu.
@@ -1169,6 +1194,7 @@ export function Sidebar() {
         label: 'Clients',
         icon: Users,
         children: [
+          { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
           { label: 'My Orders', href: '/dashboard/dc/client-dc?view=orders', icon: FileText },
           { label: 'My Clients', href: '/dashboard/dc/client-dc?view=clients', icon: Users },
           { label: 'Renewal', href: '/dashboard/leads/renewal', icon: RefreshCw },
@@ -1179,21 +1205,19 @@ export function Sidebar() {
         label: 'Leads',
         icon: TrendingUp,
         children: [
-            { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
-            { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
-            { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
-            { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
-            { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
+          { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
+          { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
+          { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
+          { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
         ],
       },
       {
         label: 'Leave Management',
         icon: CalendarCheck2,
         children: [
-          { label: 'Leave Request', href: '/dashboard/leaves/request', icon: PlusCircle },
-          { label: 'Leaves', href: '/dashboard/leaves/approved', icon: CheckCircle2 },
+          { label: 'Apply for Leave', href: '/dashboard/leaves/request', icon: PlusCircle },
+          { label: 'My Leaves', href: '/dashboard/leaves/approved', icon: CheckCircle2 },
           { label: 'Holiday Calendar', href: '/dashboard/leaves/holidays', icon: CalendarDays },
-          { label: 'My Pay Slips', href: '/dashboard/payslips', icon: FileText },
         ],
       },
       {
@@ -1352,6 +1376,7 @@ export function Sidebar() {
         label: 'Clients',
         icon: Users,
         children: [
+          { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
           { label: 'My Orders', href: '/dashboard/dc/client-dc?view=orders', icon: FileText },
           { label: 'My Clients', href: '/dashboard/dc/client-dc?view=clients', icon: Users },
           { label: 'Renewal', href: '/dashboard/leads/renewal', icon: RefreshCw },
@@ -1366,7 +1391,6 @@ export function Sidebar() {
         children: [
           { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
           { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
-          { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
         ],
       },
       {
@@ -1387,7 +1411,7 @@ export function Sidebar() {
         icon: CalendarCheck2,
         href: `/dashboard/executive-managers/${user?._id || ''}/leaves`,
       },
-      { label: 'Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
+      { label: 'Team Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
       { label: 'Sign out', icon: LogOut, href: '/auth/login' },
     ]
   } else if (isHierarchyRole) {
@@ -1397,7 +1421,7 @@ export function Sidebar() {
       `/dashboard/hierarchy/national-head/${user?._id || ''}`
     finalNav = [
       { label: 'My Dashboard', icon: LayoutDashboard, href: home },
-      { label: 'Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
+      { label: 'Team Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
       {
         label: 'Settings',
         icon: Settings,
@@ -1482,12 +1506,11 @@ export function Sidebar() {
   } else if (isOfficeTeam) {
     finalNav = [
       { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
-      { label: 'Attendance', icon: Clock, href: '/dashboard/attendance' },
       {
         label: 'Leave Management',
         icon: CalendarCheck2,
         children: [
-          { label: 'Leave Request', href: '/dashboard/leaves/request', icon: PlusCircle },
+          { label: 'Apply for Leave', href: '/dashboard/leaves/request', icon: PlusCircle },
           { label: 'My Leaves', href: '/dashboard/leaves/approved', icon: CheckCircle2 },
           { label: 'Holiday Calendar', href: '/dashboard/leaves/holidays', icon: CalendarDays },
         ],
@@ -1604,7 +1627,6 @@ export function Sidebar() {
         children: [
           { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
           { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
-          { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
         ],
       }
       const dashboardIndex = finalNav.findIndex((item) => item.label === 'Dashboard' || item.href === '/dashboard')

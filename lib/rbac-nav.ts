@@ -107,7 +107,6 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     module: 'training',
     label: MODULE_LABELS.training,
     pages: [
-      { label: 'Add Trainer', href: '/dashboard/training/trainers/new' },
       { label: 'Active Trainers', href: '/dashboard/training/trainers/active' },
       { label: 'Trainers Dashboard', href: '/dashboard/training/dashboard' },
       { label: 'Assign Training/Service', href: '/dashboard/training/assign' },
@@ -234,7 +233,6 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     pages: [
       { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
-      { label: 'App Dashboard Data Upload', href: '/dashboard/settings/upload' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
       { label: 'DB Backup', href: '/dashboard/settings/backup' },
       { label: 'Expense policy', href: '/dashboard/settings/expenses' },
@@ -270,7 +268,6 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     label: MODULE_LABELS.executive_managers,
     pages: [
       { label: 'All Managers', href: '/dashboard/executive-managers' },
-      { label: 'Create Manager', href: '/dashboard/executive-managers/new' },
       { label: 'BDEs', href: '/dashboard/executive-managers/executives' },
     ],
   },

@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { getNavSections, MY_DATA_TITLE, type NavSection } from '../config/navConfig';
 import { iconForSection } from '../config/moduleIcons';
 import { navigateRoot } from './navigationRef';
+import { isRegisteredMobileScreen } from './registeredScreens';
 import { getRoleFlags } from '../utils/roles';
 import { confirmLogout } from '../utils/confirmLogout';
 
@@ -29,7 +30,6 @@ export function menuSections(user: any): NavSection[] {
     const items = [{ label: 'Change Password', screen: 'SettingsPassword' }];
     if (flags.isAdmin) {
       items.push(
-        { label: 'App Data Upload', screen: 'SettingsUpload' },
         { label: 'SMS Settings', screen: 'SettingsSMS' },
         { label: 'DB Backup', screen: 'SettingsBackup' },
         { label: 'Expense Policy', screen: 'SettingsExpenses' },
@@ -60,10 +60,19 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
     }
   }, [visible, x]);
 
-  const go = (screen: string, params?: object) => {
+  const go = (screen: string, params?: object, label?: string) => {
     onClose();
     // Let the drawer close before the next screen slides in.
-    setTimeout(() => navigateRoot(screen, params), 120);
+    setTimeout(() => {
+      if (screen === 'WebFeatureStub' || !isRegisteredMobileScreen(screen)) {
+        navigateRoot('WebFeatureStub', {
+          title: (params as { title?: string } | undefined)?.title || label || screen,
+          webPath: (params as { webPath?: string } | undefined)?.webPath,
+        });
+        return;
+      }
+      navigateRoot(screen, params);
+    }, 120);
   };
 
   const initial = (user?.name || 'U').trim().charAt(0).toUpperCase();
@@ -93,7 +102,7 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
           <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
             <TouchableOpacity style={styles.section} onPress={() => go('MainTabs')}>
               <Ionicons name="home-outline" size={20} color="#C2410C" />
-              <Text style={styles.sectionText}>Home</Text>
+              <Text style={styles.sectionText}>Dashboard</Text>
             </TouchableOpacity>
             {sections.map((s) => {
               const single = s.items.length === 1;
@@ -102,7 +111,11 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
                 <View key={s.title}>
                   <TouchableOpacity
                     style={[styles.section, open && styles.sectionOn]}
-                    onPress={() => (single ? go(s.items[0].screen, s.items[0].params) : setOpenTitle(open ? null : s.title))}
+                    onPress={() =>
+                      single
+                        ? go(s.items[0].screen, s.items[0].params, s.items[0].label)
+                        : setOpenTitle(open ? null : s.title)
+                    }
                   >
                     <Ionicons name={iconForSection(s.title) as IonName} size={20} color={open ? '#FFFFFF' : '#C2410C'} />
                     <Text style={[styles.sectionText, open && styles.sectionTextOn]}>{single ? s.items[0].label : s.title}</Text>
@@ -110,7 +123,11 @@ export default function SideMenu({ visible, onClose }: { visible: boolean; onClo
                   </TouchableOpacity>
                   {open && !single
                     ? s.items.map((item, i) => (
-                        <TouchableOpacity key={`${item.screen}-${i}`} style={styles.item} onPress={() => go(item.screen, item.params)}>
+                        <TouchableOpacity
+                          key={`${item.screen}-${i}`}
+                          style={styles.item}
+                          onPress={() => go(item.screen, item.params, item.label)}
+                        >
                           <Text style={styles.itemText}>{item.label}</Text>
                         </TouchableOpacity>
                       ))

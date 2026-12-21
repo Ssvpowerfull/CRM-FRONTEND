@@ -185,6 +185,12 @@ import SalesCollateralScreen from './src/screens/Collateral/SalesCollateralScree
 import ReportsOperationalScreen from './src/screens/Reports/ReportsOperationalScreen';
 import SettingsRolesScreen from './src/screens/Settings/SettingsRolesScreen';
 import MyTripsScreen from './src/screens/Expenses/MyTripsScreen';
+import WebFeatureStubScreen from './src/screens/WebFeatureStubScreen';
+import LiveLocationsScreen from './src/screens/Tracking/LiveLocationsScreen';
+import FieldTrackingDaysScreen from './src/screens/Tracking/FieldTrackingDaysScreen';
+import HomeLocationsScreen from './src/screens/Tracking/HomeLocationsScreen';
+import FieldApproversScreen from './src/screens/Tracking/FieldApproversScreen';
+import OfficeLocationsScreen from './src/screens/Tracking/OfficeLocationsScreen';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { InAppCameraHost } from './src/components/InAppCamera';
 import { askAppPermissions } from './src/services/appPermissions';
@@ -497,6 +503,12 @@ function AuthenticatedStack() {
         <Stack.Screen name="ReportsOperational" component={ReportsOperationalScreen} />
         <Stack.Screen name="SettingsRoles" component={SettingsRolesScreen} />
         <Stack.Screen name="MyTrips" component={MyTripsScreen} />
+        <Stack.Screen name="WebFeatureStub" component={WebFeatureStubScreen} />
+        <Stack.Screen name="LiveLocations" component={LiveLocationsScreen} />
+        <Stack.Screen name="FieldTrackingDays" component={FieldTrackingDaysScreen} />
+        <Stack.Screen name="HomeLocations" component={HomeLocationsScreen} />
+        <Stack.Screen name="FieldApprovers" component={FieldApproversScreen} />
+        <Stack.Screen name="OfficeLocations" component={OfficeLocationsScreen} />
     </Stack.Navigator>
   );
 }

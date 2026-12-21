@@ -100,7 +100,6 @@ export const HREF_PERMISSION_MAP: Record<string, string> = {
   '/dashboard/products/deliverables': 'products.deliverables.page.view',
   '/dashboard/products/vendors': 'products.vendors.page.view',
   '/dashboard/settings/password': 'settings.password.page.view',
-  '/dashboard/settings/upload': 'settings.upload.page.view',
   '/dashboard/settings/sms': 'settings.sms.page.view',
   '/dashboard/settings/backup': 'settings.backup.page.view',
   '/dashboard/settings/expenses': 'settings.expenses.page.view',

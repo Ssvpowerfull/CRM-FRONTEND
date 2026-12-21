@@ -240,9 +240,6 @@ export default function TrainingPage() {
       <Card className="p-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Quick Actions</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Link href="/dashboard/training/trainers/new">
-            <Button variant="outline" className="w-full">Add Trainer</Button>
-          </Link>
           <Link href="/dashboard/training/trainers/active">
             <Button variant="outline" className="w-full">Active Trainers</Button>
           </Link>

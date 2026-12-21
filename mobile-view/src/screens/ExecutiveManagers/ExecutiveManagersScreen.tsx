@@ -136,24 +136,12 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
     }
   };
 
-  const createManagerButton = (
-    <TouchableOpacity
-      style={styles.createBtn}
-      onPress={() => navigation.navigate('ExecutiveManagerNew')}
-      activeOpacity={0.85}
-    >
-      <Ionicons name="add-circle-outline" size={18} color="#fff" />
-      <Text style={styles.createBtnText}>Create Manager</Text>
-    </TouchableOpacity>
-  );
-
   return (
     <ScreenShell
       title="Zonal Managers"
       loading={loading && !refreshing}
       refreshing={refreshing}
       onRefresh={onRefresh}
-      headerRight={createManagerButton}
     >
       <WebInput
         placeholder="Search name, email, phone, department…"
@@ -163,8 +151,12 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
 
       {filteredManagers.length === 0 ? (
         <>
-          <EmptyState icon="👥" title="No Zonal Managers found" />
-          <WebButton title="Create one" variant="outline" onPress={() => navigation.navigate('ExecutiveManagerNew')} />
+          <EmptyState
+            icon="👥"
+            title="No Zonal Managers found"
+            message="Create one via Users / Employees → New Employee (role: Zonal Manager)."
+          />
+          <WebButton title="New Employee" variant="outline" onPress={() => navigation.navigate('EmployeeNew')} />
         </>
       ) : (
         filteredManagers.map((manager) => (

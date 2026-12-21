@@ -180,5 +180,15 @@ export type RootStackParamList = {
   SettingsUpload: undefined;
   SettingsSMS: undefined;
   SettingsBackup: undefined;
+
+  /** Website menu item without a dedicated APK screen yet. */
+  WebFeatureStub: { title?: string; webPath?: string } | undefined;
+
+  // Field Tracking (admin / Super Admin — match web)
+  LiveLocations: undefined;
+  FieldTrackingDays: undefined;
+  HomeLocations: undefined;
+  FieldApprovers: undefined;
+  OfficeLocations: undefined;
 };
 

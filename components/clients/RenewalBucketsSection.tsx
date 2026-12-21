@@ -41,7 +41,7 @@ const SECTIONS: { key: BucketKey; title: string; hint: string; chip: string }[] 
   {
     key: 'dcDropped',
     title: 'DC Dropped',
-    hint: 'DC completed this year (first-year clients).',
+    hint: 'DC raised this year, not delivered.',
     chip: 'bg-emerald-100 text-emerald-900 border-emerald-300',
   },
   {

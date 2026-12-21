@@ -41,10 +41,14 @@ type School = {
   assignedId?: string;
   assignedName?: string;
   assignedRole?: string;
+  /** Still on Super Admin — not given to a BDE / ZM / RM yet. */
+  unassigned?: boolean;
   zonalManagerId?: string;
   zonalManagerName?: string;
   assigned_to?: { _id?: string; name?: string } | string | null;
 };
+
+const isUnassigned = (s: School) => s.unassigned === true || s.assignedRole === 'Super Admin';
 
 type Person = {
   _id: string;
@@ -124,7 +128,15 @@ async function withAssignments(rows: School[]): Promise<School[]> {
         }
       }
     }
-    return { ...school, assignedName: school.assignedName || person?.name || '', zonalManagerId, zonalManagerName };
+    const assignedRole = school.assignedRole || person?.role || '';
+    return {
+      ...school,
+      assignedName: school.assignedName || person?.name || '',
+      assignedRole,
+      unassigned: school.unassigned === true || assignedRole === 'Super Admin',
+      zonalManagerId,
+      zonalManagerName,
+    };
   });
 }
 
@@ -248,23 +260,30 @@ export default function MySchoolsScreen() {
       ) : (
         visible.map((s) => {
           const open = openId === s._id;
+          const unassigned = isUnassigned(s);
           return (
-            <Card key={s._id} onPress={() => setOpenId(open ? null : s._id)}>
+            <Card key={s._id} onPress={() => setOpenId(open ? null : s._id)} style={unassigned ? styles.unassignedCard : undefined}>
               <CardTitle
                 title={s.school_name || 'Unnamed School'}
                 subtitle={[s.school_code, s.year].filter(Boolean).join(' · ') || undefined}
-                badge={s.statusTag}
-                tone={TAG_TONE[s.statusTag] || 'neutral'}
+                badge={unassigned ? 'Unassigned' : s.statusTag}
+                tone={unassigned ? 'purple' : TAG_TONE[s.statusTag] || 'neutral'}
+                titleColor={unassigned ? '#7E22CE' : undefined}
               />
+              {unassigned ? <InfoRow label="Status" value={s.statusTag} /> : null}
               {seesTeam ? <InfoRow label="Zonal Manager" value={s.zonalManagerName || undefined} /> : null}
-              {seesTeam ? <InfoRow label="Assigned to" value={s.assignedName || undefined} /> : null}
+              {seesTeam ? (
+                <InfoRow label="Assigned to" value={unassigned ? 'Super Admin (unassigned)' : s.assignedName || undefined} />
+              ) : null}
               <InfoRow label="Contact" value={s.contact_person || undefined} />
               <InfoRow label="Mobile" value={s.contact_mobile || undefined} phone />
               <InfoRow label="Area" value={[s.area, s.city].filter(Boolean).join(', ') || undefined} />
               {s.statusTag === 'Lead' ? <InfoRow label="Follow-up" value={day(s.follow_up_date) || undefined} /> : null}
               <SchoolLocation schoolCode={s.school_code} schoolName={s.school_name} />
               <View style={styles.footer}>
-                <Text style={styles.footerToggle}>{open ? 'Hide details ⌃' : 'Details ⌄'}</Text>
+                <Text style={[styles.footerToggle, unassigned ? styles.unassignedFooter : null]}>
+                  {open ? 'Hide details ⌃' : 'Details ⌄'}
+                </Text>
               </View>
               {open ? <SchoolOverview leadId={s._id} /> : null}
             </Card>
@@ -290,4 +309,10 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.textLight },
   footer: { alignItems: 'flex-end', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEF2F7' },
   footerToggle: { fontSize: 13, fontWeight: '600', color: colors.primaryDark },
+  unassignedCard: {
+    backgroundColor: '#F3E8FF',
+    borderColor: '#A855F7',
+    borderWidth: 1.5,
+  },
+  unassignedFooter: { color: '#7E22CE' },
 });

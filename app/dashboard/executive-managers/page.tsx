@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { apiRequest } from '@/lib/api'
 import { toast } from 'sonner'
 import { displayRoleName } from '@/lib/roleLabels'
-import { Users, Eye, UserPlus, PlusCircle } from 'lucide-react'
+import { Users, Eye, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import {
   Dialog,
@@ -123,12 +123,6 @@ export default function ExecutiveManagersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Zonal Managers</h1>
-        <Button asChild>
-          <Link href="/dashboard/executive-managers/new">
-            <PlusCircle className="w-4 h-4 mr-2" />
-            Create Manager
-          </Link>
-        </Button>
       </div>
 
       <Card className="p-4 md:p-6 bg-neutral-50 border border-neutral-200">
@@ -146,8 +140,8 @@ export default function ExecutiveManagersPage() {
         ) : filteredManagers.length === 0 ? (
           <div className="text-center py-8 text-neutral-500">
             No Zonal Managers found.{' '}
-            <Link href="/dashboard/executive-managers/new" className="text-blue-600 underline">
-              Create one
+            <Link href="/dashboard/employees/new" className="text-blue-600 underline">
+              Add New Employee
             </Link>
           </div>
         ) : (

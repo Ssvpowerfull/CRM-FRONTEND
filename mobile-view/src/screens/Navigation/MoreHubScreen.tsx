@@ -19,7 +19,6 @@ export default function MoreHubScreen() {
     { label: 'Change Password', screen: 'SettingsPassword', icon: 'key-outline' },
     ...(isAdmin
       ? [
-          { label: 'App Data Upload', screen: 'SettingsUpload', icon: 'cloud-upload-outline' as IonName },
           { label: 'SMS Settings', screen: 'SettingsSMS', icon: 'chatbox-ellipses-outline' as IonName },
           { label: 'DB Backup', screen: 'SettingsBackup', icon: 'server-outline' as IonName },
           { label: 'Expense Policy', screen: 'SettingsExpenses', icon: 'wallet-outline' as IonName },

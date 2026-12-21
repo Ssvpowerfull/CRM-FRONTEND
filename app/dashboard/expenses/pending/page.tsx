@@ -227,6 +227,12 @@ export default function ManagerPendingExpensesPage() {
   }
 
   const isFinance = role === 'Finance Manager'
+  const canReviewExpense = (expense: Expense) => {
+    const stage = expenseStage(expense)
+    if (stage === 'first') return true
+    if (stage === 'finance') return role === 'Finance Manager' || role === 'Super Admin'
+    return false
+  }
 
   return (
     <div className="space-y-6">
@@ -348,14 +354,18 @@ export default function ManagerPendingExpensesPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
-                        <Button
-                          onClick={() => openReview(expense)}
-                          size="sm"
-                          className="bg-green-600 hover:bg-green-700 text-white h-7 px-2 text-xs"
-                        >
-                          <CheckCircle className="h-3 w-3 mr-1" />
-                          Review
-                        </Button>
+                        {canReviewExpense(expense) ? (
+                          <Button
+                            onClick={() => openReview(expense)}
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700 text-white h-7 px-2 text-xs"
+                          >
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            Review
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-neutral-500">Awaiting Finance</span>
+                        )}
                       </div>
                     </TableCell>
                     {canAssign ? (
@@ -408,6 +418,7 @@ export default function ManagerPendingExpensesPage() {
         expense={viewing}
         onClose={() => setViewing(null)}
         onReview={(exp) => openReview(exp)}
+        canReview={viewing ? canReviewExpense(viewing) : false}
       />
     </div>
   )
@@ -433,10 +444,12 @@ function ExpenseDetailsDialog({
   expense,
   onClose,
   onReview,
+  canReview = true,
 }: {
   expense: Expense | null
   onClose: () => void
   onReview: (expense: Expense) => void
+  canReview?: boolean
 }) {
   const employee = expense ? getEmployee(expense) : null
   const submitter = expense?.createdBy
@@ -591,10 +604,12 @@ function ExpenseDetailsDialog({
               <Button variant="outline" onClick={onClose}>
                 Close
               </Button>
-              <Button onClick={() => onReview(expense)} className="bg-green-600 hover:bg-green-700 text-white">
-                <CheckCircle className="h-4 w-4 mr-1" />
-                Review &amp; Decide
-              </Button>
+              {canReview ? (
+                <Button onClick={() => onReview(expense)} className="bg-green-600 hover:bg-green-700 text-white">
+                  <CheckCircle className="h-4 w-4 mr-1" />
+                  Review &amp; Decide
+                </Button>
+              ) : null}
             </DialogFooter>
           </>
         )}

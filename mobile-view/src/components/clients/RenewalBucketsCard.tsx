@@ -34,7 +34,7 @@ type BucketKey = keyof Buckets;
 
 const SECTIONS: { key: BucketKey; title: string; hint: string; tone: string }[] = [
   { key: 'poDropped', title: 'PO Dropped', hint: 'PO this year, DC not completed', tone: '#FEF3C7' },
-  { key: 'dcDropped', title: 'DC Dropped', hint: 'DC completed this year', tone: '#D1FAE5' },
+  { key: 'dcDropped', title: 'DC Dropped', hint: 'DC raised, not delivered', tone: '#D1FAE5' },
   { key: 'everDroppers', title: 'Ever Clients (Droppers)', hint: 'Past clients with Not Renewed', tone: '#FFE4E6' },
   { key: 'clientsForRenewal', title: 'Clients for Renewal', hint: 'Earlier clients, no PO this year', tone: '#E0F2FE' },
 ];

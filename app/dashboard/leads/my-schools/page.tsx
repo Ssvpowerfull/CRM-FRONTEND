@@ -34,10 +34,15 @@ type School = {
   assignedId?: string
   assignedName?: string
   assignedRole?: string
+  /** Still on Super Admin — not given to a BDE / ZM / RM yet. */
+  unassigned?: boolean
   zonalManagerId?: string
   zonalManagerName?: string
   assigned_to?: { _id?: string; name?: string; role?: string } | string | null
 }
+
+const isUnassigned = (s: School) =>
+  s.unassigned === true || s.assignedRole === 'Super Admin'
 
 type Person = {
   _id: string
@@ -139,7 +144,14 @@ async function withAssignments(rows: School[]): Promise<School[]> {
         zonalManagerName = hit.name
       }
     }
-    return { ...school, assignedName, assignedRole, zonalManagerId, zonalManagerName }
+    return {
+      ...school,
+      assignedName,
+      assignedRole,
+      unassigned: school.unassigned === true || assignedRole === 'Super Admin',
+      zonalManagerId,
+      zonalManagerName,
+    }
   })
 }
 
@@ -281,13 +293,35 @@ export default function MySchoolsPage() {
                 <td colSpan={seesTeam ? 8 : 6} className="py-6 text-center text-neutral-500">No schools found.</td>
               </tr>
             ) : (
-              shown.map((s) => (
+              shown.map((s) => {
+                const unassigned = isUnassigned(s)
+                return (
                 <Fragment key={s._id}>
-                  <tr className={`border-t cursor-pointer hover:bg-neutral-50 ${openId === s._id ? 'bg-sky-50' : ''}`} onClick={() => setOpenId(openId === s._id ? null : s._id)}>
-                    <td className="py-2 px-3 font-medium">{s.school_name || '—'}</td>
-                    <td className="py-2 px-3">{s.school_code || '—'}</td>
+                  <tr
+                    className={`border-t cursor-pointer ${
+                      unassigned
+                        ? 'bg-purple-50 hover:bg-purple-100/80 border-l-4 border-l-purple-600'
+                        : openId === s._id
+                          ? 'bg-sky-50 hover:bg-neutral-50'
+                          : 'hover:bg-neutral-50'
+                    }`}
+                    onClick={() => setOpenId(openId === s._id ? null : s._id)}
+                  >
+                    <td className={`py-2 px-3 font-medium ${unassigned ? 'text-purple-800' : ''}`}>
+                      {s.school_name || '—'}
+                      {unassigned ? (
+                        <span className="ml-2 inline-block rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800">
+                          Unassigned
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.school_code || '—'}</td>
                     {seesTeam ? <td className="py-2 px-3">{s.zonalManagerName || '—'}</td> : null}
-                    {seesTeam ? <td className="py-2 px-3">{assignedLabel(s) || '—'}</td> : null}
+                    {seesTeam ? (
+                      <td className={`py-2 px-3 ${unassigned ? 'text-purple-700 font-medium' : ''}`}>
+                        {unassigned ? 'Super Admin (unassigned)' : assignedLabel(s) || '—'}
+                      </td>
+                    ) : null}
                     <td className="py-2 px-3">
                       {s.contact_person || '—'}
                       {s.contact_mobile ? <div className="text-xs text-neutral-500">{s.contact_mobile}</div> : null}
@@ -313,14 +347,15 @@ export default function MySchoolsPage() {
                     </td>
                   </tr>
                   {openId === s._id ? (
-                    <tr className="bg-neutral-50">
+                    <tr className={unassigned ? 'bg-purple-50/60' : 'bg-neutral-50'}>
                       <td colSpan={seesTeam ? 8 : 6} className="p-4">
                         <SchoolOverview leadId={s._id} />
                       </td>
                     </tr>
                   ) : null}
                 </Fragment>
-              ))
+                )
+              })
             )}
           </tbody>
         </table>

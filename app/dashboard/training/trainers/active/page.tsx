@@ -121,7 +121,6 @@ export default function ActiveTrainersPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Active Trainers</h1>
-        <Button onClick={() => router.push('/dashboard/training/trainers/new')}>Add Trainer</Button>
       </div>
       
       <Card className="p-4">

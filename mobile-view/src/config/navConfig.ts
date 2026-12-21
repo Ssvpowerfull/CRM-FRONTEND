@@ -141,7 +141,6 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         items: [
           { label: 'Add Lead', screen: 'LeadAdd' },
           { label: 'Followup Leads', screen: 'LeadFollowup' },
-          { label: 'My Schools', screen: 'MySchools' },
           { label: 'School Visits', screen: 'SchoolVisits' },
         ],
       },
@@ -155,6 +154,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
       {
         title: 'Clients',
         items: [
+          { label: 'My Schools', screen: 'MySchools' },
           { label: 'My Orders', screen: 'DCClient', params: { view: 'orders' } },
           { label: 'My Clients', screen: 'DCClient', params: { view: 'clients' } },
           { label: 'Renewal', screen: 'LeadsRenewalList' },
@@ -210,6 +210,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
       {
         title: 'Clients',
         items: [
+          { label: 'My Schools', screen: 'MySchools' },
           { label: 'My Orders', screen: 'DCClient', params: { view: 'orders' } },
           { label: 'My Clients', screen: 'DCClient', params: { view: 'clients' } },
           { label: 'Renewal', screen: 'LeadsRenewalList' },
@@ -445,23 +446,29 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
     ];
   }
 
-  // Admin / default — aligned with web Sidebar
+  // Admin / Super Admin — aligned with web Sidebar (same modules visible on APK).
   const sections: NavSection[] = [
     {
       title: 'Leads',
       icon: I.leads,
-      items: [
-        { label: 'All Leads', screen: 'LeadsList', icon: '📋' },
-        { label: 'Add Lead', screen: 'LeadAdd', icon: '➕' },
-        { label: 'Followup Leads', screen: 'LeadFollowup', icon: '📞' },
-        { label: 'Cross-Sale Leads', screen: 'CrossSaleLeads', icon: '🔁' },
-        { label: 'School Visits', screen: 'SchoolVisits', icon: '📍' },
-      ],
+      items: isSuperAdmin
+        ? [
+            // Super Admin web injects Add Lead + Followup Leads only.
+            { label: 'Add Lead', screen: 'LeadAdd', icon: '➕' },
+            { label: 'Followup Leads', screen: 'LeadFollowup', icon: '📞' },
+          ]
+        : [
+            { label: 'Add Lead', screen: 'LeadAdd', icon: '➕' },
+            { label: 'Followup Leads', screen: 'LeadFollowup', icon: '📞' },
+            { label: 'Cross-Sale Leads', screen: 'CrossSaleLeads', icon: '🔁' },
+            { label: 'School Visits', screen: 'SchoolVisits', icon: '📍' },
+          ],
     },
     {
-      title: 'Clients & DC',
+      title: 'Clients',
       icon: I.clients,
       items: [
+        { label: 'My Schools', screen: 'MySchools', icon: '🏫' },
         { label: 'Create Sale', screen: 'DCCreateSale', icon: '➕' },
         { label: 'All Created DCs', screen: 'DCAdminMy', icon: '📋' },
         { label: 'Closed Sales', screen: 'DCClosed', icon: '✅' },
@@ -471,7 +478,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
       ],
     },
     {
-      title: 'Employees',
+      title: 'Users / Employees',
       icon: I.employees,
       items: [
         ...(isSuperAdmin || role === 'Admin'
@@ -480,7 +487,6 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         { label: 'New Employee', screen: 'EmployeeNew', icon: '➕' },
         { label: 'Employee Verification', screen: 'EmployeeVerification', icon: '✅' },
         { label: 'Active Employees', screen: 'EmployeesActive', icon: '👥' },
-        { label: 'Team Attendance', screen: 'AttendanceRoster', icon: '🕒' },
         { label: 'Inactive Employees', screen: 'EmployeesInactive', icon: '🚫' },
         ...(isSuperAdmin || role === 'Admin'
           ? [
@@ -584,7 +590,6 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
     icon: I.settings,
     items: [
       { label: 'Change Password', screen: 'SettingsPassword', icon: '🔐' },
-      { label: 'App Dashboard Data Upload', screen: 'SettingsUpload', icon: '📤' },
       { label: 'SMS', screen: 'SettingsSMS', icon: '💬' },
       { label: 'DB Backup', screen: 'SettingsBackup', icon: '💾' },
       { label: 'Expense policy', screen: 'SettingsExpenses', icon: '⚙️' },
@@ -613,38 +618,40 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
 
   sections.push(settingsSection);
 
-  if (role === 'Admin') {
+  // Hierarchy + Field Tracking + Product Managers match the web for Admin and Super Admin.
+  if (isSuperAdmin || role === 'Admin') {
     sections.splice(1, 0, {
       title: 'Hierarchy',
       icon: I.managers,
-      items: [
-        { label: 'Assign Hierarchy', screen: 'HierarchyAssign', icon: '🛡️' },
-        { label: 'Assign Products', screen: 'ProductManagerAssign', icon: '📦' },
-      ],
+      items: [{ label: 'Assign Hierarchy', screen: 'HierarchyAssign', icon: '🛡️' }],
     });
+    const settingsAt = sections.findIndex((s) => s.title === 'Settings');
+    const insertAt = settingsAt >= 0 ? settingsAt : sections.length;
+    sections.splice(
+      insertAt,
+      0,
+      {
+        title: 'Field Tracking',
+        icon: '📍',
+        items: [
+          { label: 'Live Locations', screen: 'LiveLocations', icon: '📡' },
+          { label: 'Field Days', screen: 'FieldTrackingDays', icon: '🗓️' },
+          { label: 'Home Locations', screen: 'HomeLocations', icon: '🏠' },
+          { label: 'Field Approvals', screen: 'FieldApprovals', icon: '✅' },
+          { label: 'Field Approvers', screen: 'FieldApprovers', icon: '🏷️' },
+          { label: 'Office Locations', screen: 'OfficeLocations', icon: '🏢' },
+        ],
+      },
+      {
+        title: 'Product Managers',
+        icon: I.managers,
+        items: [{ label: 'Assign Products', screen: 'ProductManagerAssign', icon: '📦' }],
+      }
+    );
   }
 
-  // Super Admin has no operational Leads module; privileged menus are Super Admin only.
-  if (isSuperAdmin) {
-    sections.splice(1, 0, {
-      title: 'Hierarchy',
-      icon: I.managers,
-      items: [
-        { label: 'Assign Hierarchy', screen: 'HierarchyAssign', icon: '🛡️' },
-        { label: 'Assign Products', screen: 'ProductManagerAssign', icon: '📦' },
-      ],
-    });
-    return sections.filter((s) => s.title !== 'Leads');
-  }
-
-  return sections.filter(
-    (s) =>
-      s.title !== 'Stock Returns' &&
-      s.title !== 'Payments' &&
-      s.title !== 'Expenses' &&
-      s.title !== 'Reports' &&
-      s.title !== 'Settings'
-  );
+  // Keep the full website-style module set on APK for Admin / Super Admin.
+  return sections;
 }
 
 const NON_EMPLOYEE_ROLES = new Set(['Vendor', 'Partner', 'Franchise']);
@@ -662,16 +669,16 @@ const hasScreen = (sections: NavSection[], screen: string) =>
 const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE']);
 const COORDINATOR_ROLES = new Set(['Coordinator', 'Senior Coordinator']);
 const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string, superAdmin: boolean) => boolean }[] = [
-  { section: 'Employees', link: { label: 'Payroll', screen: 'EmployeesPayroll', icon: '💰' }, allowed: (r, sa) => sa || r === 'HR Manager' },
-  { section: 'Employees', link: { label: 'Salary', screen: 'EmployeesSalary', icon: '💵' }, allowed: (r, sa) => sa || r === 'Admin' || r === 'HR Manager' },
+  { section: 'Users / Employees', link: { label: 'Payroll', screen: 'EmployeesPayroll', icon: '💰' }, allowed: (r, sa) => sa || r === 'HR Manager' },
+  { section: 'Users / Employees', link: { label: 'Salary', screen: 'EmployeesSalary', icon: '💵' }, allowed: (r, sa) => sa || r === 'Admin' || r === 'HR Manager' },
   {
-    section: 'Employees',
+    section: 'Users / Employees',
     link: { label: 'Employee History', screen: 'EmployeesHistory', icon: '🗂️' },
     allowed: (r, sa) => sa || ['Admin', 'HR Manager', 'HR Executive'].includes(r),
   },
-  { section: 'Employees', link: { label: 'Move Schools', screen: 'EmployeesMoveSchools', icon: '🔀' }, allowed: (r, sa) => sa || r === 'Admin' },
-  { section: 'Employees', link: { label: 'Cluster Schools', screen: 'EmployeesClusterSchools', icon: '🏫' }, allowed: (r, sa) => sa || r === 'Admin' },
-  { section: 'Employees', link: { label: 'Chain', screen: 'EmployeesChain', icon: '🔗' }, allowed: (r, sa) => sa || r === 'Admin' },
+  { section: 'Users / Employees', link: { label: 'Move Schools', screen: 'EmployeesMoveSchools', icon: '🔀' }, allowed: (r, sa) => sa || r === 'Admin' },
+  { section: 'Users / Employees', link: { label: 'Cluster Schools', screen: 'EmployeesClusterSchools', icon: '🏫' }, allowed: (r, sa) => sa || r === 'Admin' },
+  { section: 'Users / Employees', link: { label: 'Chain', screen: 'EmployeesChain', icon: '🔗' }, allowed: (r, sa) => sa || r === 'Admin' },
   {
     section: 'Training & Services',
     link: { label: 'Training Request', screen: 'TrainingRequest', icon: '📝' },
@@ -682,7 +689,8 @@ const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string
     link: { label: 'Training Requests', screen: 'TrainingRequests', icon: '📋' },
     allowed: (r, sa) => sa || r === 'Admin' || COORDINATOR_ROLES.has(r),
   },
-  { section: 'Leads', link: { label: 'Demo Videos', screen: 'SalesCollateral', icon: '📁' }, allowed: (r, sa) => sa || r === 'Admin' || BDE_ROLES.has(r) },
+  // Super Admin web Leads is Add Lead + Followup only; Demo Videos stays for Admin and BDE.
+  { section: 'Leads', link: { label: 'Demo Videos', screen: 'SalesCollateral', icon: '📁' }, allowed: (r, sa) => !sa && (r === 'Admin' || BDE_ROLES.has(r)) },
   {
     section: 'Reports',
     link: { label: 'Operational Reports', screen: 'ReportsOperational', icon: '📊' },
@@ -711,7 +719,11 @@ function addWebPortedLinks(sections: NavSection[], role: string, superAdmin: boo
   }
   for (const { section, link, allowed } of WEB_PORTED_LINKS) {
     if (!allowed(role, superAdmin) || hasScreen(out, link.screen)) continue;
-    const at = out.findIndex((s) => s.title === section);
+    const sectionAliases =
+      section === 'Users / Employees' || section === 'Employees'
+        ? ['Users / Employees', 'Employees']
+        : [section];
+    const at = out.findIndex((s) => sectionAliases.includes(s.title));
     if (at >= 0) {
       out = out.map((s, i) => (i === at ? { ...s, items: [...s.items, link] } : s));
     } else {
@@ -816,13 +828,11 @@ export function getNavSections(user: CrmUser | null | undefined): NavSection[] {
     }
   }
 
-  // Same order as the web menu: ... Leave Management, Attendance, Team Attendance, Raise Ticket,
-  // Field Approvals, PJP, then My Data (My Field Day, My Pay Slips) and Settings.
+  // Same order as the web menu: Team Attendance as its own row after Leave Management,
+  // Raise Ticket, Field Approvals, PJP, then My Data (My Field Day, My Pay Slips) and Settings.
+  // Own Attendance is added last inside Leave Management after Holiday Calendar.
   const before: NavSection[] = [];
   const after: NavSection[] = [];
-  if (!hasScreen(sections, 'MyAttendance')) {
-    before.push({ title: 'Attendance', icon: '🕒', items: [{ label: 'Attendance', screen: 'MyAttendance', icon: '🕒' }] });
-  }
   if (TEAM_ATTENDANCE_ROLES.has(role) && !hasScreen(sections, 'AttendanceRoster')) {
     before.push({ title: 'Team Attendance', icon: '👥', items: [{ label: 'Team Attendance', screen: 'AttendanceRoster', icon: '👥' }] });
   }
@@ -859,7 +869,8 @@ export function getNavSections(user: CrmUser | null | undefined): NavSection[] {
       : [...sections, mine];
   }
   const superAdmin = role === 'Super Admin' || !!(user as { isSuperAdmin?: boolean } | null | undefined)?.isSuperAdmin;
-  return addHolidayCalendar(moveDemoVideosToMyData(addWebPortedLinks(sections, role, superAdmin)));
+  // Demo Videos stays under Leads on both web and app.
+  return ensureAttendanceInLeave(addHolidayCalendar(addWebPortedLinks(sections, role, superAdmin)));
 }
 
 /** Leave Management matches the web: ... Apply for Leave, My Leaves, Holiday Calendar. */
@@ -872,23 +883,20 @@ function addHolidayCalendar(sections: NavSection[]): NavSection[] {
   );
 }
 
-/** Demo Videos sit under My Data (not Leads). */
-function moveDemoVideosToMyData(sections: NavSection[]): NavSection[] {
-  const demo = sections.flatMap((s) => s.items).find((item) => item.screen === 'SalesCollateral');
-  if (!demo) return sections;
-  let out = sections
-    .map((s) => (s.title === MY_DATA_TITLE ? s : { ...s, items: s.items.filter((item) => item.screen !== 'SalesCollateral') }))
-    .filter((s) => s.items.length > 0);
-  const link: NavLink = { ...demo, label: 'Demo Videos', icon: demo.icon || '🎬' };
-  const at = out.findIndex((s) => s.title === MY_DATA_TITLE);
-  if (at >= 0) {
-    if (!out[at].items.some((item) => item.screen === 'SalesCollateral')) {
-      out = out.map((s, i) => (i === at ? { ...s, items: [...s.items, link] } : s));
-    }
-  } else {
-    const settingsAt = out.findIndex((s) => s.title === 'Settings');
-    const mine: NavSection = { title: MY_DATA_TITLE, icon: I.employees, items: [link] };
-    out = settingsAt >= 0 ? [...out.slice(0, settingsAt), mine, ...out.slice(settingsAt)] : [...out, mine];
+/** Attendance is the last item under Leave Management on both web and app. */
+function ensureAttendanceInLeave(sections: NavSection[]): NavSection[] {
+  if (hasScreen(sections, 'MyAttendance')) return sections;
+  const attendance: NavLink = { label: 'Attendance', screen: 'MyAttendance', icon: '🕒' };
+  const leaveAt = sections.findIndex((section) => section.title === 'Leave Management');
+  if (leaveAt >= 0) {
+    return sections.map((section, index) =>
+      index === leaveAt ? { ...section, items: [...section.items, attendance] } : section
+    );
   }
-  return out;
+  const settingsAt = sections.findIndex((section) => section.title === 'Settings' || section.title === MY_DATA_TITLE);
+  const leave: NavSection = { title: 'Leave Management', icon: I.leaves, items: [attendance] };
+  return settingsAt >= 0
+    ? [...sections.slice(0, settingsAt), leave, ...sections.slice(settingsAt)]
+    : [...sections, leave];
 }
+

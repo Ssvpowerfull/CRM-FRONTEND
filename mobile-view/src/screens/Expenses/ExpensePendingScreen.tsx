@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { showAlert } from '../../utils/showAlert';
 import {
   type ApprovalExpense,
+  expenseStage,
   expenseStatusColor,
   expenseStatusText,
   firstLevelAmount,
@@ -199,6 +200,14 @@ export default function ExpensePendingScreen({ navigation }: any) {
   };
 
   const isFinance = user?.role === 'Finance Manager';
+  const canReviewExpense = (expense: Expense) => {
+    const stage = expenseStage(expense);
+    if (stage === 'first') return true;
+    if (stage === 'finance') {
+      return user?.role === 'Finance Manager' || user?.role === 'Super Admin' || !!user?.isSuperAdmin;
+    }
+    return false;
+  };
 
   return (
     <ScreenShell
@@ -243,8 +252,15 @@ export default function ExpensePendingScreen({ navigation }: any) {
         ) : (
           visible.map((expense, index) => {
             const badge = expenseStatusColor(expense.status);
+            const canReview = canReviewExpense(expense);
             return (
-              <TouchableOpacity key={expense._id} style={styles.card} onPress={() => openReview(expense)} activeOpacity={0.85}>
+              <TouchableOpacity
+                key={expense._id}
+                style={styles.card}
+                onPress={() => (canReview ? openReview(expense) : undefined)}
+                activeOpacity={canReview ? 0.85 : 1}
+                disabled={!canReview}
+              >
                 <View style={styles.cardTop}>
                   <Text style={styles.employeeName}>{getEmployee(expense)?.name || '-'}</Text>
                   <Text style={styles.amount}>{formatAmount(expense.employeeAmount ?? expense.amount)}</Text>
@@ -282,10 +298,14 @@ export default function ExpensePendingScreen({ navigation }: any) {
                 ) : null}
 
                 <View style={styles.actions}>
-                  <View style={styles.approveBtn}>
-                    <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                    <Text style={styles.approveBtnText}>Review</Text>
-                  </View>
+                  {canReview ? (
+                    <View style={styles.approveBtn}>
+                      <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+                      <Text style={styles.approveBtnText}>Review</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.awaitingFinance}>Awaiting Finance</Text>
+                  )}
                 </View>
               </TouchableOpacity>
             );
@@ -365,4 +385,5 @@ const styles = StyleSheet.create({
   },
   approveBtnDisabled: { opacity: 0.6 },
   approveBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+  awaitingFinance: { flex: 1, textAlign: 'center', color: '#64748B', fontSize: 13, fontWeight: '600', paddingVertical: 10 },
 });

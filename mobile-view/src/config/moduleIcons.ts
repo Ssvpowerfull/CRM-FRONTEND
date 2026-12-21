@@ -9,6 +9,11 @@ export const SECTION_ICONS: Record<string, IonName> = {
   'Clients & DC': 'business-outline',
   Clients: 'business-outline',
   Employees: 'id-card-outline',
+  'Users / Employees': 'id-card-outline',
+  Hierarchy: 'git-network-outline',
+  'Product Managers': 'cube-outline',
+  'Field Tracking': 'navigate-outline',
+  Vendor: 'hand-left-outline',
   'Executive Managers': 'shield-checkmark-outline',
   Leaves: 'calendar-outline',
   'Leave Management': 'calendar-outline',
@@ -112,6 +117,12 @@ export const SCREEN_ICONS: Record<string, { name: IonName; color: string }> = {
   PartnerDCs: { name: 'file-tray-outline', color: '#2563EB' },
   DCClient: { name: 'people-circle-outline', color: '#2563EB' },
   SamplesRequest: { name: 'flask-outline', color: '#7C3AED' },
+  LiveLocations: { name: 'locate-outline', color: '#16A34A' },
+  FieldTrackingDays: { name: 'calendar-outline', color: '#2563EB' },
+  HomeLocations: { name: 'home-outline', color: '#EA580C' },
+  FieldApprovers: { name: 'pricetag-outline', color: '#7C3AED' },
+  OfficeLocations: { name: 'business-outline', color: '#0D9488' },
+  FieldApprovals: { name: 'checkmark-done-outline', color: '#059669' },
 };
 
 export function iconForScreen(screen: string): { name: IonName; color: string } {

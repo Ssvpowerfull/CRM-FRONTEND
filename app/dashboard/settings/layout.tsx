@@ -5,7 +5,6 @@ import { ModulePageShell, type BreadcrumbSegment } from '@/components/dashboard/
 
 const SETTINGS_LABELS: Record<string, string> = {
   password: 'Change Password',
-  upload: 'App Dashboard Data Upload',
   sms: 'SMS Settings',
   backup: 'DB Backup',
   expenses: 'Expense policy',

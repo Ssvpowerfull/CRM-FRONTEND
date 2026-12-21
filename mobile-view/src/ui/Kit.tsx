@@ -19,11 +19,23 @@ export function Card({ children, style, onPress }: { children: React.ReactNode; 
 }
 
 /** Card heading: title on the left, optional status badge on the right. */
-export function CardTitle({ title, subtitle, badge, tone = 'info' }: { title: string; subtitle?: string; badge?: string; tone?: Tone }) {
+export function CardTitle({
+  title,
+  subtitle,
+  badge,
+  tone = 'info',
+  titleColor,
+}: {
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  tone?: Tone;
+  titleColor?: string;
+}) {
   return (
     <View style={kit.titleRow}>
       <View style={{ flex: 1 }}>
-        <Text style={kit.title} numberOfLines={2}>
+        <Text style={[kit.title, titleColor ? { color: titleColor } : null]} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? <Text style={kit.subtitle}>{subtitle}</Text> : null}
@@ -33,13 +45,14 @@ export function CardTitle({ title, subtitle, badge, tone = 'info' }: { title: st
   );
 }
 
-export type Tone = 'info' | 'success' | 'warning' | 'error' | 'neutral';
+export type Tone = 'info' | 'success' | 'warning' | 'error' | 'neutral' | 'purple';
 const TONES: Record<Tone, { bg: string; fg: string }> = {
   info: { bg: '#DBEAFE', fg: '#1D4ED8' },
   success: { bg: '#DCFCE7', fg: '#15803D' },
   warning: { bg: '#FEF3C7', fg: '#B45309' },
   error: { bg: '#FEE2E2', fg: '#B91C1C' },
   neutral: { bg: '#F1F5F9', fg: '#475569' },
+  purple: { bg: '#F3E8FF', fg: '#7E22CE' },
 };
 
 /** Picks a badge colour from a status word. */
