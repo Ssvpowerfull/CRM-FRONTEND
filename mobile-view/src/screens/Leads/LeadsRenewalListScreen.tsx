@@ -236,7 +236,8 @@ export default function LeadsRenewalListScreen() {
   const [creatingRenewal, setCreatingRenewal] = useState(false);
   const [dueRefreshKey, setDueRefreshKey] = useState(0);
   const isAdmin = user?.role === 'Admin' || user?.role === 'Super Admin';
-  const seesTeamRenewals = user?.role === 'Executive Manager' || user?.role === 'Regional Manager';
+  const seesTeamRenewals =
+    user?.role === 'Admin' || user?.role === 'Executive Manager' || user?.role === 'Regional Manager';
 
   const [updateOpen, setUpdateOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { readSessionUser, refreshSessionPermissions } from '@/lib/auth'
 import {
   AuthUserWithPermissions,
@@ -27,6 +28,7 @@ const PermissionsContext = createContext<PermissionsContextValue | null>(null)
 
 export function PermissionsProvider({ children }: { children: React.ReactNode }) {
   // Never read localStorage in useState initializer — SSR and first client paint must match.
+  const pathname = usePathname()
   const [user, setUser] = useState<AuthUserWithPermissions | null>(null)
   const [permissionsReady, setPermissionsReady] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -52,7 +54,7 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
     setUser(readSessionUser(localStorage.getItem('authToken')))
     refreshPermissions().catch(() => setPermissionsReady(true))
     return () => request.current?.abort()
-  }, [refreshPermissions])
+  }, [pathname, refreshPermissions])
 
   const value = useMemo<PermissionsContextValue>(() => {
     const permissions = user?.permissions || []

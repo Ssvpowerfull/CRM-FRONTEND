@@ -73,8 +73,10 @@ export default function NewSchoolPage() {
     assigned_to: '',
   })
   const isSuperAdmin = currentUser?.role === 'Super Admin' || Boolean(currentUser?.isSuperAdmin)
+  const isAdmin = currentUser?.role === 'Admin'
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string; zone?: string; cluster?: string }[]>([])
   const [clustersForZone, setClustersForZone] = useState<string[]>([])
+  const [adminZones, setAdminZones] = useState<string[]>([])
   const [geocoding, setGeocoding] = useState(false)
   
   // Product selections - checkboxes for interest + per-product status/term/strength
@@ -140,6 +142,17 @@ export default function NewSchoolPage() {
           }>(`/auth/me`)
           const employeeZone = userProfile.assignedCity || userProfile.zone || ''
           const employeeCluster = userProfile.cluster || ''
+          const savedZones = Array.isArray((userProfile as { zones?: string[] }).zones)
+            ? ((userProfile as { zones?: string[] }).zones || []).map((zone) => String(zone || '').trim()).filter(Boolean)
+            : []
+          if (isAdmin) {
+            const zoneRows = await apiRequest<{ name?: string }[]>('/zones').catch(() => [])
+            const allZones = (Array.isArray(zoneRows) ? zoneRows : [])
+              .map((zone) => String(zone?.name || '').trim())
+              .filter(Boolean)
+            const ownZones = savedZones.length ? savedZones : employeeZone ? [employeeZone] : []
+            setAdminZones(ownZones.length ? ownZones : allZones)
+          }
           if (employeeZone || employeeCluster) {
             setForm((f) => ({
               ...f,
@@ -559,6 +572,24 @@ export default function NewSchoolPage() {
               </Select>
             </div>
           )}
+          {isAdmin ? (
+            <div>
+              <Label>Zone *</Label>
+              <Select
+                value={form.zone || undefined}
+                onValueChange={(zone) => setForm((f) => ({ ...f, zone, cluster: '', cluster_code: '' }))}
+              >
+                <SelectTrigger className="bg-white text-neutral-900">
+                  <SelectValue placeholder={adminZones.length ? 'Select zone' : 'No zones available'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {adminZones.map((zone) => (
+                    <SelectItem key={zone} value={zone}>{zone}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <div>
             <Label>School name *</Label>
             <Input className="bg-white text-neutral-900" name="school_name" value={form.school_name} onChange={onChange} required />

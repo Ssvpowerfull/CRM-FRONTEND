@@ -52,7 +52,7 @@ const ROLE_OPTIONS: { value: string; label: string }[] = [
 
 const REFERENCE_RELATIONS = ['Wife', 'Husband', 'Brother', 'Sister', 'Father', 'Mother'];
 
-const MULTI_ZONE_ROLES = ['Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator'];
+const MULTI_ZONE_ROLES = ['Admin', 'Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator'];
 const isSingleZoneRole = (role: string) => ['Executive', 'Sales BDE', 'Employee', 'BDE'].includes(role);
 const roleUsesZones = (role: string) => isSingleZoneRole(role) || MULTI_ZONE_ROLES.includes(role);
 type Reference = { relation: string; name: string; mobile: string; aadhaarUrl: string };
@@ -590,7 +590,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         password: undefined,
         empCode: form.empCode.trim() || undefined,
       };
-      if (form.role !== 'Executive') delete payload.cluster;
+      if (form.role !== 'Executive' && form.role !== 'Admin') delete payload.cluster;
       if (keepLegacyPermanentAddress) delete payload.permanentAddressDetails;
       payload.temporaryAddressSameAsPermanent = sameAsPermanent;
       payload.temporaryAddressDetails = sameAsPermanent ? form.permanentAddressDetails : form.temporaryAddressDetails;
@@ -978,6 +978,16 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
                   />
                 ))}
               </View>
+              {form.role === 'Admin' ? (
+                <WebSelect
+                  label="Cluster"
+                  value={form.cluster}
+                  onValueChange={(cluster) => setForm((f) => ({ ...f, cluster }))}
+                  placeholder={form.zones.length === 0 ? 'Select zones first' : 'Select Employee Cluster'}
+                  disabled={form.zones.length === 0}
+                  items={Array.from(new Set(form.zones.flatMap((zoneName) => clustersByZone[zoneName] || []))).map((cluster) => ({ label: cluster, value: cluster }))}
+                />
+              ) : null}
             </View>
           )}
 

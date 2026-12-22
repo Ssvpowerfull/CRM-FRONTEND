@@ -406,7 +406,15 @@ export function canAccessPath(
   const isEmWorkspace = EXECUTIVE_MANAGER_WORKSPACE_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(route + '/')
   )
-  if (isEmWorkspace) {
+  // Admin does the same lead create, follow-up, and renewal work. Other Zonal
+  // Manager workspace pages stay closed to Admin, and the saved role ticks
+  // still decide whether these lead pages open.
+  const adminLeadPage =
+    user.role === 'Admin' &&
+    ['/dashboard/leads/add', '/dashboard/leads/followup', '/dashboard/leads/renewal'].some(
+      (route) => pathname === route || pathname.startsWith(route + '/')
+    )
+  if (isEmWorkspace && !adminLeadPage) {
     return canAccessExecutiveManagerWorkspace(user, pathname)
   }
 

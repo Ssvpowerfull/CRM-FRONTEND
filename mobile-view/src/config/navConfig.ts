@@ -518,6 +518,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         { label: 'Saved DC', screen: 'DCSaved', icon: '💾' },
         ...(isSuperAdmin || role === 'Admin' ? [{ label: 'Pending DC', screen: 'DCPending', icon: '⏳' }] : []),
         { label: 'EMP DC', screen: 'DCEmp', icon: '👤' },
+        ...(role === 'Admin' ? [{ label: 'Renewal', screen: 'LeadsRenewalList', icon: '🔁' }] : []),
       ],
     },
     {

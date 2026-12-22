@@ -225,7 +225,9 @@ export default function RenewalLeadsPage() {
   const [dueRefreshKey, setDueRefreshKey] = useState(0)
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Super Admin'
   const seesTeamRenewals =
-    currentUser?.role === 'Executive Manager' || currentUser?.role === 'Regional Manager'
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'Executive Manager' ||
+    currentUser?.role === 'Regional Manager'
 
   useEffect(() => {
     loadLeads()

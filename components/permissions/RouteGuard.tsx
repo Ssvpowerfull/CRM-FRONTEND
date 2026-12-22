@@ -42,7 +42,7 @@ export function RouteGuard({ children }: { children: React.ReactNode }) {
         <h2 className="text-xl font-semibold text-neutral-900">Access denied</h2>
         <p className="text-neutral-600">You do not have permission to view this page.</p>
         <p className="text-xs text-neutral-500">
-          If your role was just updated, sign out and sign in again to refresh access.
+          If your role was just updated, open the page again to refresh access.
         </p>
         <Button onClick={() => router.push('/dashboard')}>Back to Dashboard</Button>
       </Card>

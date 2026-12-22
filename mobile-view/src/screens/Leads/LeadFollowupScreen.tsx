@@ -239,7 +239,7 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const fieldDay = useFieldDay();
   const seesAllFollowups =
-    user?.role === 'Super Admin' || Boolean((user as any)?.isSuperAdmin);
+    user?.role === 'Super Admin' || user?.role === 'Admin' || Boolean((user as any)?.isSuperAdmin);
   const seesTeamFollowups =
     seesAllFollowups || user?.role === 'Executive Manager' || user?.role === 'Regional Manager';
   const [allLeads, setAllLeads] = useState<any[]>([]);

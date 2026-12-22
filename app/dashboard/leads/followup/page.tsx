@@ -252,7 +252,10 @@ function FollowupLeadsPageInner() {
   const [schoolCode, setSchoolCode] = useState('')
   const [employeeFilter, setEmployeeFilter] = useState('')
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string }[]>([])
-  const seesAllFollowups = currentUser?.role === 'Super Admin' || Boolean(currentUser?.isSuperAdmin)
+  const seesAllFollowups =
+    currentUser?.role === 'Super Admin' ||
+    currentUser?.role === 'Admin' ||
+    Boolean(currentUser?.isSuperAdmin)
   const seesTeamFollowups =
     seesAllFollowups || currentUser?.role === 'Executive Manager' || currentUser?.role === 'Regional Manager'
   
@@ -925,7 +928,7 @@ function FollowupLeadsPageInner() {
         <div>
           <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Followup Leads</h1>
           <p className="text-sm text-neutral-600 mt-1">
-            {currentUser?.role === 'Super Admin' || currentUser?.isSuperAdmin
+            {seesAllFollowups
               ? 'All follow-up leads across BDEs'
               : 'View and manage your followup leads'}
           </p>

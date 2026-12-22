@@ -1701,8 +1701,17 @@ export function Sidebar() {
         { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
         { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
       ]
-      const missing = leadLinks.filter((link) => !children.some((child) => child.href === link.href))
+      const missing = leadLinks.filter(
+        (link) => !children.some((child) => child.href === link.href) && canAccessHref(permUser, link.href)
+      )
       return missing.length ? { ...item, children: [...missing, ...children] } : item
+    })
+    finalNav = finalNav.map((item) => {
+      if (item.label !== 'Clients') return item
+      const href = '/dashboard/leads/renewal'
+      const children = [...(item.children || [])]
+      if (children.some((child) => child.href === href) || !canAccessHref(permUser, href)) return item
+      return { ...item, children: [...children, { label: 'Renewal', href, icon: RefreshCw }] }
     })
     finalNav = finalNav.map((item) => {
       if (item.label !== 'Settings') return item

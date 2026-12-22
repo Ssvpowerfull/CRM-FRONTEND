@@ -200,9 +200,9 @@ export default function RolesPermissionsPage() {
             Manage role templates and permission keys. Users inherit permissions from their assigned role.
           </p>
           <p className="text-sm text-neutral-500 mt-2 max-w-2xl">
-            After you save permissions, assign the role on Active Employees, then have that user{' '}
-            <strong>sign out and sign in</strong> so their menu and pages update. You can refresh your
-            own session below without signing out. See <code className="text-xs bg-neutral-100 px-1 rounded">docs/RBAC-ROADMAP.md</code> in the repo for rollout status.
+            Save uses the ticks exactly. Unticking removes that access for every user on this role, and
+            ticking it again restores exactly those ticks. A signed-in user picks up the saved ticks on
+            the next page load. You can refresh your own session below without signing out.
           </p>
           {!rbacActive && (
             <p className="text-amber-700 text-sm mt-1">

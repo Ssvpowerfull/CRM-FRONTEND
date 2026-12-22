@@ -265,8 +265,8 @@ export default function SettingsRolesScreen({ navigation }: any) {
       ) : null}
 
       <Text style={styles.help}>
-        After you save permissions, assign the role on Active Employees, then have that user sign out and sign in so
-        their menu and pages update.
+        Save uses the ticks exactly. Unticking removes that access for every user on this role, and ticking it again
+        restores exactly those ticks. A signed-in user picks up the saved ticks on the next page load.
       </Text>
 
       <View style={styles.panel}>

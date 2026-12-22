@@ -60,7 +60,7 @@ type EmployeeOption = {
 }
 type ProductSchool = { schoolName: string; schoolCode: string; zone: string; cluster: string; zonalManager: string; contactPerson: string }
 type ProductSchoolsResponse = { schools: ProductSchool[] }
-const MULTI_ZONE_ROLES = ['Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator']
+const MULTI_ZONE_ROLES = ['Admin', 'Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator']
 const roleUsesZones = (role: string) => isSingleZoneRole(role) || MULTI_ZONE_ROLES.includes(role)
 const emptyRelationship = () => ({ employeeId: '', fullName: '', relationship: '', department: '', designation: '' })
 
@@ -871,8 +871,8 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           return { ...r, mobile: m.ok ? m.digits : raw }
         }),
       }
-      // Only include cluster if role is Executive
-      if (form.role !== 'Executive') {
+      // BDE and Admin can hold a cluster. Other roles do not store one.
+      if (form.role !== 'Executive' && form.role !== 'Admin') {
         delete payload.cluster
       }
       if (keepLegacyPermanentAddress) {
@@ -1701,7 +1701,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               </div>
             </div>
           )}
-          {form.role === 'Executive' && (
+          {(form.role === 'Executive' || form.role === 'Admin') && (
             <div className="md:col-span-2">
               <Label>Cluster</Label>
               <Select
@@ -1717,12 +1717,18 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                   <SelectValue placeholder="Select Employee Cluster" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(clustersByZone[form.zone] || []).length === 0 ? (
+                  {(form.role === 'Admin'
+                    ? Array.from(new Set(form.zones.flatMap((zoneName) => clustersByZone[zoneName] || [])))
+                    : clustersByZone[form.zone] || []
+                  ).length === 0 ? (
                     <div className="px-2 py-1.5 text-sm text-neutral-500">
                       No clusters linked to this zone. Add links under Users → Zones.
                     </div>
                   ) : (
-                    (clustersByZone[form.zone] || []).map((c) => (
+                    (form.role === 'Admin'
+                      ? Array.from(new Set(form.zones.flatMap((zoneName) => clustersByZone[zoneName] || [])))
+                      : clustersByZone[form.zone] || []
+                    ).map((c) => (
                       <SelectItem key={c} value={c}>
                         {c}
                       </SelectItem>
