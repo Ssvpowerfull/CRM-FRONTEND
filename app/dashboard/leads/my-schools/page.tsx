@@ -160,7 +160,7 @@ export default function MySchoolsPage() {
   const { user } = usePermissions()
   const role = String(user?.role || '')
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true
-  const seesTeam = seesManagers || role === 'Executive Manager'
+  const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager'
   const [filter, setFilter] = useState<'All' | Tag>('All')
   const [schools, setSchools] = useState<School[]>([])
   const [loading, setLoading] = useState(true)

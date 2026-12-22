@@ -224,6 +224,8 @@ export default function RenewalLeadsPage() {
   const [creatingRenewal, setCreatingRenewal] = useState(false)
   const [dueRefreshKey, setDueRefreshKey] = useState(0)
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Super Admin'
+  const seesTeamRenewals =
+    currentUser?.role === 'Executive Manager' || currentUser?.role === 'Regional Manager'
 
   useEffect(() => {
     loadLeads()
@@ -250,7 +252,9 @@ export default function RenewalLeadsPage() {
       }
 
       const leadsResponse = await apiRequest<any>(
-        `/leads?employee=${currentUser._id}&lead_type=renewal&limit=500`
+        seesTeamRenewals
+          ? '/leads?lead_type=renewal&limit=500'
+          : `/leads?employee=${currentUser._id}&lead_type=renewal&limit=500`
       ).catch(() => ({ data: [] }))
 
       const allData = Array.isArray(leadsResponse) ? leadsResponse : leadsResponse?.data || []

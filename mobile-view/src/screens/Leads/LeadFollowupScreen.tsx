@@ -240,6 +240,8 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
   const fieldDay = useFieldDay();
   const seesAllFollowups =
     user?.role === 'Super Admin' || Boolean((user as any)?.isSuperAdmin);
+  const seesTeamFollowups =
+    seesAllFollowups || user?.role === 'Executive Manager' || user?.role === 'Regional Manager';
   const [allLeads, setAllLeads] = useState<any[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [zones, setZones] = useState<string[]>([]);
@@ -381,10 +383,10 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
         return;
       }
 
-      const leadsQuery = seesAllFollowups
+      const leadsQuery = seesTeamFollowups
         ? '/leads?pipeline=followup&limit=500'
         : `/leads?employee=${user._id}&pipeline=followup&limit=500`;
-      const ordersQuery = seesAllFollowups
+      const ordersQuery = seesTeamFollowups
         ? '/dc-orders?pipeline=followup&limit=500'
         : `/dc-orders?assigned_to=${user._id}&pipeline=followup&limit=500`;
       const [leadsResponse, dcOrdersResponse] = await Promise.all([

@@ -1391,6 +1391,8 @@ export function Sidebar() {
         children: [
           { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
           { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
+          { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
+          { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
         ],
       },
       {
@@ -1414,9 +1416,48 @@ export function Sidebar() {
       { label: 'Team Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
       { label: 'Sign out', icon: LogOut, href: '/auth/login' },
     ]
+  } else if (isRegionalManager) {
+    finalNav = [
+      { label: 'My Dashboard', icon: LayoutDashboard, href: `/dashboard/hierarchy/regional-manager/${user?._id || ''}` },
+      {
+        label: 'DC',
+        icon: Truck,
+        children: [
+          { label: 'Create Sale', href: '/dashboard/dc/create', icon: PlusCircle },
+          { label: 'Emp DC', href: '/dashboard/dc/emp', icon: UserCircle2 },
+        ],
+      },
+      {
+        label: 'Clients',
+        icon: Users,
+        children: [
+          { label: 'My Schools', href: '/dashboard/leads/my-schools', icon: Building2 },
+          { label: 'My Orders', href: '/dashboard/dc/client-dc?view=orders', icon: FileText },
+          { label: 'My Clients', href: '/dashboard/dc/client-dc?view=clients', icon: Users },
+          { label: 'Renewal', href: '/dashboard/leads/renewal', icon: RefreshCw },
+          { label: 'Term-Wise DC', href: '/dashboard/dc/client-dc/term-wise', icon: FileText },
+        ],
+      },
+      {
+        label: 'Leads',
+        icon: TrendingUp,
+        children: [
+          { label: 'Add Lead', href: '/dashboard/leads/add', icon: PlusCircle },
+          { label: 'Followup Leads', href: '/dashboard/leads/followup', icon: Phone },
+          { label: 'School Visits', href: '/dashboard/visits', icon: MapPin },
+          { label: 'Demo Videos', href: '/dashboard/collateral', icon: FileText },
+        ],
+      },
+      { label: 'Team Attendance', icon: Clock, href: '/dashboard/employees/attendance' },
+      {
+        label: 'Settings',
+        icon: Settings,
+        children: [{ label: 'Change Password', href: '/dashboard/settings/password' }],
+      },
+      { label: 'Sign out', icon: LogOut, href: '/auth/login' },
+    ]
   } else if (isHierarchyRole) {
     const home =
-      (isRegionalManager && `/dashboard/hierarchy/regional-manager/${user?._id || ''}`) ||
       (isRegionalHead && `/dashboard/hierarchy/regional-head/${user?._id || ''}`) ||
       `/dashboard/hierarchy/national-head/${user?._id || ''}`
     finalNav = [

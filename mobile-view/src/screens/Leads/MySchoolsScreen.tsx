@@ -150,7 +150,7 @@ export default function MySchoolsScreen() {
   const { user } = useAuth();
   const role = String(user?.role || '');
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true;
-  const seesTeam = seesManagers || role === 'Executive Manager';
+  const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager';
   const [schools, setSchools] = useState<School[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

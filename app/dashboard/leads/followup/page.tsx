@@ -253,6 +253,8 @@ function FollowupLeadsPageInner() {
   const [employeeFilter, setEmployeeFilter] = useState('')
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string }[]>([])
   const seesAllFollowups = currentUser?.role === 'Super Admin' || Boolean(currentUser?.isSuperAdmin)
+  const seesTeamFollowups =
+    seesAllFollowups || currentUser?.role === 'Executive Manager' || currentUser?.role === 'Regional Manager'
   
   // Update Lead Modal
   const [updateModalOpen, setUpdateModalOpen] = useState(false)
@@ -352,10 +354,10 @@ function FollowupLeadsPageInner() {
         return
       }
 
-      const leadsQuery = seesAllFollowups
+      const leadsQuery = seesTeamFollowups
         ? '/leads?pipeline=followup&limit=500'
         : `/leads?employee=${currentUser._id}&pipeline=followup&limit=500`
-      const ordersQuery = seesAllFollowups
+      const ordersQuery = seesTeamFollowups
         ? '/dc-orders?pipeline=followup&limit=500'
         : `/dc-orders?assigned_to=${currentUser._id}&pipeline=followup&limit=500`
       const [leadsResponse, dcOrdersResponse] = await Promise.all([

@@ -236,6 +236,7 @@ export default function LeadsRenewalListScreen() {
   const [creatingRenewal, setCreatingRenewal] = useState(false);
   const [dueRefreshKey, setDueRefreshKey] = useState(0);
   const isAdmin = user?.role === 'Admin' || user?.role === 'Super Admin';
+  const seesTeamRenewals = user?.role === 'Executive Manager' || user?.role === 'Regional Manager';
 
   const [updateOpen, setUpdateOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -263,7 +264,11 @@ export default function LeadsRenewalListScreen() {
   const loadLeads = useCallback(async () => {
     if (!user?._id) return;
     try {
-      const res = await apiService.get(`/leads?employee=${user._id}&lead_type=renewal&limit=500`);
+      const res = await apiService.get(
+        seesTeamRenewals
+          ? '/leads?lead_type=renewal&limit=500'
+          : `/leads?employee=${user._id}&lead_type=renewal&limit=500`,
+      );
       const all = Array.isArray(res) ? res : res?.data || [];
       const active = all.filter((l: Lead) => l.status !== 'Closed' && l.status !== 'Saved');
       setAllLeads(active);
@@ -276,7 +281,7 @@ export default function LeadsRenewalListScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user?._id]);
+  }, [user?._id, seesTeamRenewals]);
 
   useEffect(() => {
     loadLeads();

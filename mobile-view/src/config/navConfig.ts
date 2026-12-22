@@ -65,12 +65,54 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
     isNationalHead,
   } = flags;
 
-  if (isRegionalManager || isRegionalHead || isNationalHead) {
-    const level = isRegionalManager
-      ? 'regional-manager'
-      : isRegionalHead
-        ? 'regional-head'
-        : 'national-head';
+  if (isRegionalManager) {
+    return [
+      {
+        title: 'My Dashboard',
+        icon: I.managers,
+        items: [
+          {
+            label: 'My Dashboard',
+            screen: 'HierarchyDashboard',
+            params: { level: 'regional-manager', personId: (user as { _id?: string } | null | undefined)?._id },
+          },
+        ],
+      },
+      {
+        title: 'Leads',
+        items: [
+          { label: 'Add Lead', screen: 'LeadAdd' },
+          { label: 'Followup Leads', screen: 'LeadFollowup' },
+          { label: 'School Visits', screen: 'SchoolVisits' },
+        ],
+      },
+      {
+        title: 'DC',
+        items: [
+          { label: 'Create Sale', screen: 'DCCreateSale' },
+          { label: 'Emp DC', screen: 'DCEmp' },
+        ],
+      },
+      {
+        title: 'Clients',
+        items: [
+          { label: 'My Schools', screen: 'MySchools' },
+          { label: 'My Orders', screen: 'DCClient', params: { view: 'orders' } },
+          { label: 'My Clients', screen: 'DCClient', params: { view: 'clients' } },
+          { label: 'Renewal', screen: 'LeadsRenewalList' },
+          { label: 'Term-Wise DC', screen: 'DCTermWise' },
+        ],
+      },
+      {
+        title: 'Settings',
+        icon: I.settings,
+        items: [{ label: 'Change Password', screen: 'SettingsPassword', icon: '🔐' }],
+      },
+    ];
+  }
+
+  if (isRegionalHead || isNationalHead) {
+    const level = isRegionalHead ? 'regional-head' : 'national-head';
     return [
       {
         title: 'My Dashboard',
@@ -197,6 +239,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         items: [
           { label: 'Add Lead', screen: 'LeadAdd' },
           { label: 'Followup Leads', screen: 'LeadFollowup' },
+          { label: 'School Visits', screen: 'SchoolVisits' },
         ],
       },
       {
@@ -690,7 +733,7 @@ const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string
     allowed: (r, sa) => sa || r === 'Admin' || COORDINATOR_ROLES.has(r),
   },
   // Super Admin web Leads is Add Lead + Followup only; Demo Videos stays for Admin and BDE.
-  { section: 'Leads', link: { label: 'Demo Videos', screen: 'SalesCollateral', icon: '📁' }, allowed: (r, sa) => !sa && (r === 'Admin' || BDE_ROLES.has(r)) },
+  { section: 'Leads', link: { label: 'Demo Videos', screen: 'SalesCollateral', icon: '📁' }, allowed: (r, sa) => !sa && (r === 'Admin' || r === 'Executive Manager' || r === 'Regional Manager' || BDE_ROLES.has(r)) },
   {
     section: 'Reports',
     link: { label: 'Operational Reports', screen: 'ReportsOperational', icon: '📊' },

@@ -71,7 +71,10 @@ const BDE_OPERATIONAL_ROUTES = [
   '/dashboard/dc/create',
   '/dashboard/dc/emp',
   '/dashboard/dc/client-dc',
+  '/dashboard/dc/client-dc/term-wise',
 ]
+
+const FIELD_MANAGER_ROLES = new Set(['Executive Manager', 'Regional Manager'])
 
 function canAccessExecutiveManagerOwnRoute(
   user: AuthUserWithPermissions,
@@ -282,10 +285,22 @@ export function canAccessPath(
   if (matchesRoute(pathname, '/dashboard/employees/attendance') && TEAM_ATTENDANCE_ROLES.has(user.role)) {
     return true
   }
-  // My Schools follows the hierarchy: a Zonal Manager sees their team, Admin and Super Admin see every school.
+  // My Schools follows the hierarchy: a Zonal Manager or Regional Manager sees their team,
+  // Admin and Super Admin see every school.
   if (
     matchesRoute(pathname, '/dashboard/leads/my-schools') &&
-    (user.role === 'Admin' || user.role === 'Super Admin' || user.role === 'Executive Manager' || user.isSuperAdmin)
+    (user.role === 'Admin' ||
+      user.role === 'Super Admin' ||
+      user.role === 'Executive Manager' ||
+      user.role === 'Regional Manager' ||
+      user.isSuperAdmin)
+  ) {
+    return true
+  }
+  // Zonal Managers and Regional Managers do the same lead, visit, and client work as a BDE.
+  if (
+    FIELD_MANAGER_ROLES.has(String(user.role || '')) &&
+    BDE_OPERATIONAL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
   ) {
     return true
   }
