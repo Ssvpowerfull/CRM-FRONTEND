@@ -430,7 +430,7 @@ function groupMyDataNav(nav: NavItem[], role: string | undefined): NavItem[] {
     }
     rest.push(item)
   }
-  if (!picked.length) return nav
+  if (!picked.length) picked.push({ label: 'My Pay Slips', href: '/dashboard/payslips' })
   const seen = new Set<string>()
   const children = picked.filter((c) => (c.href && !seen.has(c.href) ? (seen.add(c.href), true) : false))
   const at = rest.findIndex((item) => item.label === 'Settings' || item.label === 'Sign out')

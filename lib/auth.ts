@@ -65,6 +65,16 @@ export function logout() {
   if (typeof window !== 'undefined') {
     localStorage.removeItem('authToken')
     localStorage.removeItem('authUser')
+    try {
+      const keys: string[] = []
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const name = sessionStorage.key(i)
+        if (name && name.startsWith('screenUnlock:')) keys.push(name)
+      }
+      keys.forEach((name) => sessionStorage.removeItem(name))
+    } catch {
+      /* ignore */
+    }
   }
 }
 

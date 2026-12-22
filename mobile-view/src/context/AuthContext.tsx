@@ -4,6 +4,7 @@ import { apiService, setDeviceSignedOutHandler } from '../services/api';
 import { submitLogin } from '../services/login';
 import { restoreSession } from '../services/restoreSession';
 import { clearCredentials, commitLogin, commitRestoredUser, isCurrentSession, readCredentials, replaceStoredSession } from '../services/sessionStorage';
+import { clearScreenUnlocks } from '../lib/screenPassword';
 
 interface User {
   permissions?: string[];
@@ -131,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    clearScreenUnlocks();
     const clearing = clearCredentials();
     activeToken.current = '';
     setUser(null);

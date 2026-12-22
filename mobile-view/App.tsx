@@ -195,8 +195,22 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { InAppCameraHost } from './src/components/InAppCamera';
 import { askAppPermissions } from './src/services/appPermissions';
 import { Component } from 'react';
+import { withPendingExpenseLock, withScreenLock } from './src/navigation/withScreenLock';
 
 const Stack = createNativeStackNavigator();
+
+const LockedDCEmpScreen = withScreenLock(DCEmpScreen, 'emp-dc');
+const LockedDCTermWiseScreen = withScreenLock(DCTermWiseScreen, 'term-wise-dc');
+const LockedDCTermWiseRequestDCScreen = withScreenLock(DCTermWiseRequestDCScreen, 'term-wise-dc');
+const LockedExpensePendingScreen = withScreenLock(ExpensePendingScreen, 'pending-expenses');
+const LockedExpenseMyScreen = withPendingExpenseLock(ExpenseMyScreen);
+const LockedExpenseManagerUpdateScreen = withScreenLock(ExpenseManagerUpdateScreen, 'pending-expenses');
+const LockedExpenseExecutiveManagerPendingScreen = withScreenLock(ExpenseExecutiveManagerPendingScreen, 'pending-expenses');
+const LockedReportsLeadsScreen = withScreenLock(ReportsLeadsScreen, 'leads-reports');
+const LockedReportsLeadsOpenScreen = withScreenLock(ReportsLeadsOpenScreen, 'leads-reports');
+const LockedReportsLeadsFollowupScreen = withScreenLock(ReportsLeadsFollowupScreen, 'leads-reports');
+const LockedReportsLeadsClosedScreen = withScreenLock(ReportsLeadsClosedScreen, 'leads-reports');
+const LockedMyPayslipsScreen = withScreenLock(MyPayslipsScreen, 'my-payslips');
 
 class ErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -312,7 +326,7 @@ function AuthenticatedStack() {
         <Stack.Screen name="ModuleHub" component={ModuleHubScreen} />
         <Stack.Screen name="DCRequestSummary" component={DCRequestSummaryScreen} />
         <Stack.Screen name="ClientEditPO" component={ClientEditPOScreen} />
-        <Stack.Screen name="DCEmp" component={DCEmpScreen} />
+        <Stack.Screen name="DCEmp" component={LockedDCEmpScreen} />
         <Stack.Screen name="DCAdmin" component={DCAdminScreen} />
 
         {/* Employees */}
@@ -374,8 +388,8 @@ function AuthenticatedStack() {
         <Stack.Screen name="WarehouseSearchDC" component={WarehouseSearchDCScreen} />
         
         {/* Term-Wise DC */}
-        <Stack.Screen name="DCTermWise" component={DCTermWiseScreen} />
-        <Stack.Screen name="DCTermWiseRequestDC" component={DCTermWiseRequestDCScreen} />
+        <Stack.Screen name="DCTermWise" component={LockedDCTermWiseScreen} />
+        <Stack.Screen name="DCTermWiseRequestDC" component={LockedDCTermWiseRequestDCScreen} />
         
         {/* Payments */}
         <Stack.Screen name="PaymentList" component={PaymentListScreen} />
@@ -397,19 +411,19 @@ function AuthenticatedStack() {
         <Stack.Screen name="ExpenseList" component={ExpenseListScreen} />
         <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
         <Stack.Screen name="ExpenseEdit" component={ExpenseEditScreen} />
-        <Stack.Screen name="ExpensePending" component={ExpensePendingScreen} />
+        <Stack.Screen name="ExpensePending" component={LockedExpensePendingScreen} />
         <Stack.Screen name="ExpenseFinancePending" component={ExpenseFinancePendingScreen} />
-        <Stack.Screen name="ExpenseMy" component={ExpenseMyScreen} />
-        <Stack.Screen name="ExpenseManagerUpdate" component={ExpenseManagerUpdateScreen} />
-        <Stack.Screen name="ExpenseExecutiveManagerPending" component={ExpenseExecutiveManagerPendingScreen} />
+        <Stack.Screen name="ExpenseMy" component={LockedExpenseMyScreen} />
+        <Stack.Screen name="ExpenseManagerUpdate" component={LockedExpenseManagerUpdateScreen} />
+        <Stack.Screen name="ExpenseExecutiveManagerPending" component={LockedExpenseExecutiveManagerPendingScreen} />
         <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
         <Stack.Screen name="ExpenseResubmit" component={ExpenseResubmitScreen} />
 
         {/* Reports */}
-        <Stack.Screen name="ReportsLeads" component={ReportsLeadsScreen} />
-        <Stack.Screen name="ReportsLeadsOpen" component={ReportsLeadsOpenScreen} />
-        <Stack.Screen name="ReportsLeadsFollowup" component={ReportsLeadsFollowupScreen} />
-        <Stack.Screen name="ReportsLeadsClosed" component={ReportsLeadsClosedScreen} />
+        <Stack.Screen name="ReportsLeads" component={LockedReportsLeadsScreen} />
+        <Stack.Screen name="ReportsLeadsOpen" component={LockedReportsLeadsOpenScreen} />
+        <Stack.Screen name="ReportsLeadsFollowup" component={LockedReportsLeadsFollowupScreen} />
+        <Stack.Screen name="ReportsLeadsClosed" component={LockedReportsLeadsClosedScreen} />
         <Stack.Screen name="ReportsSalesVisit" component={ReportsSalesVisitScreen} />
         <Stack.Screen name="ReportsEmployeeTrack" component={ReportsEmployeeTrackScreen} />
         <Stack.Screen name="ReportsContactQueries" component={ReportsContactQueriesScreen} />
@@ -482,7 +496,7 @@ function AuthenticatedStack() {
         <Stack.Screen name="PjpEdit" component={PjpEditScreen} />
         <Stack.Screen name="PjpDetail" component={PjpDetailScreen} />
         <Stack.Screen name="EmployeeVerification" component={EmployeeVerificationScreen} />
-        <Stack.Screen name="MyPayslips" component={MyPayslipsScreen} />
+        <Stack.Screen name="MyPayslips" component={LockedMyPayslipsScreen} />
         <Stack.Screen name="CrossSaleLeads" component={CrossSaleLeadsScreen} />
         <Stack.Screen name="RaiseTicket" component={RaiseTicketScreen} />
         <Stack.Screen name="ViewTickets" component={ViewTicketsScreen} />

@@ -1,7 +1,7 @@
 'use client'
 
 import type React from "react"
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { TopBar } from "@/components/dashboard/TopBar"
 import { Sidebar } from "@/components/dashboard/Sidebar"
@@ -12,6 +12,7 @@ import { RouteGuard } from "@/components/permissions/RouteGuard"
 import { PendingAdvanceApprovals } from "@/components/advances/PendingAdvanceApprovals"
 import { BirthdayWish } from "@/components/dashboard/BirthdayWish"
 import { TodayRemindersPopup } from "@/components/dashboard/TodayRemindersPopup"
+import { ScreenPasswordGate } from "@/components/dashboard/ScreenPasswordGate"
 
 function MainContent({ children, mustChangePassword }: { children: React.ReactNode; mustChangePassword: boolean }) {
   return (
@@ -24,7 +25,9 @@ function MainContent({ children, mustChangePassword }: { children: React.ReactNo
           {mustChangePassword ? null : <BirthdayWish />}
           {mustChangePassword ? null : <TodayRemindersPopup />}
           {mustChangePassword ? null : <PendingAdvanceApprovals />}
-          {children}
+          <Suspense fallback={<div className="py-16 text-center text-sm text-neutral-500">Checking access…</div>}>
+            <ScreenPasswordGate>{children}</ScreenPasswordGate>
+          </Suspense>
         </div>
       </RouteGuard>
     </main>
