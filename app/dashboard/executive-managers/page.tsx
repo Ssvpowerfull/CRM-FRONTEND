@@ -36,7 +36,20 @@ type Employee = {
   role: string
   assignedCity?: string
   assignedArea?: string
-  executiveManagerId?: string
+  executiveManagerId?: string | { _id?: string; name?: string } | null
+}
+
+const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE'])
+
+const managerIdOf = (value: Employee['executiveManagerId']) => {
+  if (!value) return ''
+  if (typeof value === 'object') return String(value._id || '')
+  return String(value)
+}
+
+const managerNameOf = (value: Employee['executiveManagerId']) => {
+  if (value && typeof value === 'object') return value.name || ''
+  return ''
 }
 
 export default function ExecutiveManagersPage() {
@@ -72,28 +85,18 @@ export default function ExecutiveManagersPage() {
     setAssignDialogOpen(true)
     try {
       const allEmployees = await apiRequest<Employee[]>('/employees?isActive=true')
-      const unassignedEmployees = (Array.isArray(allEmployees) ? allEmployees : []).filter(
-        (emp) => {
-          const isExecutive = emp.role === 'Executive' || emp.role === 'Employee'
-          const notAssigned = !emp.executiveManagerId
-          const notManager =
-            emp.role !== 'Executive Manager' &&
-            emp.role !== 'Admin' &&
-            emp.role !== 'Super Admin'
-          return isExecutive && notAssigned && notManager
-        }
+      const bdes = (Array.isArray(allEmployees) ? allEmployees : []).filter((emp) => BDE_ROLES.has(emp.role))
+      setEmployees(bdes)
+      setSelectedEmployeeIds(
+        bdes.filter((emp) => managerIdOf(emp.executiveManagerId) === String(manager._id)).map((emp) => emp._id)
       )
-      setEmployees(unassignedEmployees)
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to load employees')
     }
   }
 
   const handleAssignEmployees = async () => {
-    if (!selectedManager || selectedEmployeeIds.length === 0) {
-      toast.error('Please select at least one employee')
-      return
-    }
+    if (!selectedManager) return
 
     setAssigning(true)
     try {
@@ -102,7 +105,7 @@ export default function ExecutiveManagersPage() {
         body: JSON.stringify({ employeeIds: selectedEmployeeIds }),
       })
       toast.success(
-        `Successfully assigned ${selectedEmployeeIds.length} employee(s) to ${selectedManager.name}`
+        `Saved ${selectedEmployeeIds.length} BDE(s) under ${selectedManager.name}`
       )
       setAssignDialogOpen(false)
       loadManagers()
@@ -187,13 +190,13 @@ export default function ExecutiveManagersPage() {
           <DialogHeader>
             <DialogTitle>Assign Employees to {selectedManager?.name}</DialogTitle>
             <DialogDescription>
-              Select BDEs to assign to this Zonal Manager
+              Checked BDEs stay with this Zonal Manager. Uncheck to remove them. Saving writes the assignment to the live database.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-[400px] overflow-y-auto">
             {employees.length === 0 ? (
               <div className="text-center py-4">
-                <p className="text-sm text-neutral-500 mb-2">No unassigned BDEs available</p>
+                <p className="text-sm text-neutral-500 mb-2">No BDEs found</p>
                 <div className="flex gap-2 justify-center">
                   <Link href="/dashboard/employees/active">
                     <Button variant="outline" size="sm">
@@ -208,7 +211,13 @@ export default function ExecutiveManagersPage() {
                 </div>
               </div>
             ) : (
-              employees.map((employee) => (
+              employees.map((employee) => {
+                const assignedTo = managerIdOf(employee.executiveManagerId)
+                const takenBy =
+                  assignedTo && assignedTo !== String(selectedManager?._id)
+                    ? managerNameOf(employee.executiveManagerId) || 'another Zonal Manager'
+                    : ''
+                return (
                 <div
                   key={employee._id}
                   className="flex items-center space-x-2 p-2 border rounded hover:bg-neutral-50"
@@ -231,9 +240,11 @@ export default function ExecutiveManagersPage() {
                       {employee.email} •{' '}
                       {displayRoleName(employee.role)}
                     </p>
+                    {takenBy ? <p className="text-xs text-amber-700">Currently with {takenBy}</p> : null}
                   </div>
                 </div>
-              ))
+                )
+              })
             )}
           </div>
           <div className="flex justify-end gap-2 mt-4">
@@ -242,9 +253,9 @@ export default function ExecutiveManagersPage() {
             </Button>
             <Button
               onClick={handleAssignEmployees}
-              disabled={assigning || selectedEmployeeIds.length === 0}
+              disabled={assigning}
             >
-              {assigning ? 'Assigning…' : `Assign ${selectedEmployeeIds.length} Employee(s)`}
+              {assigning ? 'Saving…' : `Save ${selectedEmployeeIds.length} BDE(s)`}
             </Button>
           </div>
         </DialogContent>

@@ -32,7 +32,20 @@ type Employee = {
   name: string;
   email: string;
   role: string;
-  executiveManagerId?: string;
+  executiveManagerId?: string | { _id?: string; name?: string } | null;
+};
+
+const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE']);
+
+const managerIdOf = (value: Employee['executiveManagerId']) => {
+  if (!value) return '';
+  if (typeof value === 'object') return String(value._id || '');
+  return String(value);
+};
+
+const managerNameOf = (value: Employee['executiveManagerId']) => {
+  if (value && typeof value === 'object') return value.name || '';
+  return '';
 };
 
 export default function ExecutiveManagersScreen({ navigation }: any) {
@@ -89,16 +102,11 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
     try {
       const allEmployees = await apiService.get('/employees?isActive=true');
       const list = Array.isArray(allEmployees) ? allEmployees : allEmployees?.data || [];
-      const unassigned = list.filter((emp: Employee) => {
-        const isExecutive = emp.role === 'Executive' || emp.role === 'Employee';
-        const notAssigned = !emp.executiveManagerId;
-        const notManager =
-          emp.role !== 'Executive Manager' &&
-          emp.role !== 'Admin' &&
-          emp.role !== 'Super Admin';
-        return isExecutive && notAssigned && notManager;
-      });
-      setEmployees(unassigned);
+      const bdes = list.filter((emp: Employee) => BDE_ROLES.has(emp.role));
+      setEmployees(bdes);
+      setSelectedEmployeeIds(
+        bdes.filter((emp: Employee) => managerIdOf(emp.executiveManagerId) === String(manager._id)).map((emp: Employee) => emp._id),
+      );
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to load employees');
       setEmployees([]);
@@ -114,10 +122,7 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
   };
 
   const handleAssignEmployees = async () => {
-    if (!selectedManager || selectedEmployeeIds.length === 0) {
-      Alert.alert('Assign Employees', 'Please select at least one employee');
-      return;
-    }
+    if (!selectedManager) return;
     setAssigning(true);
     try {
       await apiService.put(`/executive-managers/${selectedManager._id}/assign-employees`, {
@@ -125,7 +130,7 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
       });
       Alert.alert(
         'Success',
-        `Successfully assigned ${selectedEmployeeIds.length} employee(s) to ${selectedManager.name}`,
+        `Saved ${selectedEmployeeIds.length} BDE(s) under ${selectedManager.name}`,
       );
       setAssignOpen(false);
       loadData();
@@ -185,13 +190,13 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Assign Employees to {selectedManager?.name}</Text>
-            <Text style={styles.modalSubtitle}>Select executives to assign to this Zonal Manager</Text>
+            <Text style={styles.modalSubtitle}>Checked BDEs stay with this manager. Uncheck to remove them.</Text>
 
             {loadingEmployees ? (
               <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 24 }} />
             ) : employees.length === 0 ? (
               <View style={styles.modalEmpty}>
-                <Text style={styles.modalEmptyText}>No unassigned executives available</Text>
+                <Text style={styles.modalEmptyText}>No BDEs found</Text>
                 <View style={styles.modalEmptyActions}>
                   <WebButton title="View All Employees" variant="outline" onPress={() => {
                     setAssignOpen(false);
@@ -222,6 +227,12 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
                         <Text style={styles.employeeEmail}>
                           {employee.email} • {employee.role === 'Employee' ? 'Executive' : employee.role}
                         </Text>
+                        {managerIdOf(employee.executiveManagerId) &&
+                        managerIdOf(employee.executiveManagerId) !== String(selectedManager?._id) ? (
+                          <Text style={styles.employeeEmail}>
+                            Currently with {managerNameOf(employee.executiveManagerId) || 'another Zonal Manager'}
+                          </Text>
+                        ) : null}
                       </View>
                     </TouchableOpacity>
                   );
@@ -232,9 +243,9 @@ export default function ExecutiveManagersScreen({ navigation }: any) {
             <View style={styles.modalActions}>
               <WebButton title="Cancel" variant="outline" onPress={() => setAssignOpen(false)} />
               <WebButton
-                title={assigning ? 'Assigning…' : `Assign ${selectedEmployeeIds.length} Employee(s)`}
+                title={assigning ? 'Saving…' : `Save ${selectedEmployeeIds.length} BDE(s)`}
                 onPress={handleAssignEmployees}
-                disabled={assigning || selectedEmployeeIds.length === 0}
+                disabled={assigning}
                 loading={assigning}
               />
             </View>

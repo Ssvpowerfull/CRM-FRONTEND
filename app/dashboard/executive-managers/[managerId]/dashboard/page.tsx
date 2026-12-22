@@ -65,6 +65,20 @@ type EmployeeDetail = {
   totalSales: number
   totalLeaves: number
   pendingLeaves: number
+  takenBy?: string
+}
+
+const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE'])
+
+const managerIdOf = (value: any) => {
+  if (!value) return ''
+  if (typeof value === 'object') return String(value._id || '')
+  return String(value)
+}
+
+const managerNameOf = (value: any) => {
+  if (value && typeof value === 'object') return value.name || ''
+  return ''
 }
 
 export default function ExecutiveManagerDashboardPage() {
@@ -234,31 +248,31 @@ export default function ExecutiveManagerDashboardPage() {
     setLoadingEmployees(true)
     try {
       const allEmployees = await apiRequest<any[]>('/employees?isActive=true')
-      
-      const unassignedEmployees = allEmployees.filter(
-        (emp: any) => {
-          const isExecutive = emp.role === 'Executive' || emp.role === 'Employee'
-          const notAssigned = !emp.executiveManagerId
-          const notManager = emp.role !== 'Executive Manager' && emp.role !== 'Admin' && emp.role !== 'Super Admin'
-          return isExecutive && notAssigned && notManager
+      const bdes = (Array.isArray(allEmployees) ? allEmployees : []).filter((emp: any) => BDE_ROLES.has(emp.role))
+      setAvailableEmployees(bdes.map((emp: any) => {
+        const assignedTo = managerIdOf(emp.executiveManagerId)
+        return {
+          _id: emp._id,
+          name: emp.name,
+          email: emp.email,
+          phone: emp.phone,
+          assignedCity: emp.assignedCity,
+          assignedArea: emp.assignedArea,
+          role: displayRoleName(emp.role),
+          department: emp.department,
+          totalLeads: 0,
+          totalDCs: 0,
+          totalSales: 0,
+          totalLeaves: 0,
+          pendingLeaves: 0,
+          takenBy: assignedTo && assignedTo !== String(managerId)
+            ? managerNameOf(emp.executiveManagerId) || 'another Zonal Manager'
+            : '',
         }
+      }))
+      setSelectedEmployeeIds(
+        bdes.filter((emp: any) => managerIdOf(emp.executiveManagerId) === String(managerId)).map((emp: any) => emp._id)
       )
-      
-      setAvailableEmployees(unassignedEmployees.map((emp: any) => ({
-        _id: emp._id,
-        name: emp.name,
-        email: emp.email,
-        phone: emp.phone,
-        assignedCity: emp.assignedCity,
-        assignedArea: emp.assignedArea,
-        role: displayRoleName(emp.role),
-        department: emp.department,
-        totalLeads: 0,
-        totalDCs: 0,
-        totalSales: 0,
-        totalLeaves: 0,
-        pendingLeaves: 0,
-      })))
     } catch (err: any) {
       toast.error('Failed to load employees')
       console.error('Error loading employees:', err)
@@ -268,18 +282,13 @@ export default function ExecutiveManagerDashboardPage() {
   }
 
   const handleAssignEmployees = async () => {
-    if (selectedEmployeeIds.length === 0) {
-      toast.error('Please select at least one employee')
-      return
-    }
-
     setAssigning(true)
     try {
       await apiRequest(`/executive-managers/${managerId}/assign-employees`, {
         method: 'PUT',
         body: JSON.stringify({ employeeIds: selectedEmployeeIds }),
       })
-      toast.success(`Successfully assigned ${selectedEmployeeIds.length} employee(s)`)
+      toast.success(`Saved ${selectedEmployeeIds.length} BDE(s) under this Zonal Manager`)
       setAssignEmployeesDialogOpen(false)
       loadDashboard()
     } catch (err: any) {
@@ -1931,7 +1940,7 @@ export default function ExecutiveManagerDashboardPage() {
           <DialogHeader>
             <DialogTitle>Assign Employees to Zonal Manager</DialogTitle>
             <DialogDescription>
-              Select employees (BDEs) to assign to this Zonal Manager
+              Checked BDEs stay with this Zonal Manager. Uncheck to remove them. Saving writes the assignment to the live database.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-[400px] overflow-y-auto">
@@ -1939,9 +1948,9 @@ export default function ExecutiveManagerDashboardPage() {
               <div className="text-center py-4">Loading employees...</div>
             ) : availableEmployees.length === 0 ? (
               <div className="text-center py-4">
-                <p className="text-sm text-neutral-500 mb-2">No unassigned employees available</p>
+                <p className="text-sm text-neutral-500 mb-2">No BDEs found</p>
                 <p className="text-xs text-neutral-400 mb-3">
-                  All employees with the BDE role are already assigned to other managers, or you need to create more employees.
+                  Create BDE employees first, then assign them here.
                 </p>
                 <div className="flex gap-2 justify-center">
                   <Link href="/dashboard/employees/active">
@@ -1960,7 +1969,7 @@ export default function ExecutiveManagerDashboardPage() {
               <>
                 <div className="flex justify-between items-center mb-2">
                   <p className="text-xs text-neutral-500">
-                    Showing {availableEmployees.length} unassigned employee(s) with the BDE role
+                    Showing {availableEmployees.length} BDE(s). Already assigned to this manager are ticked.
                   </p>
                   <Link href="/dashboard/employees/active">
                     <Button variant="ghost" size="sm" className="text-xs">
@@ -1983,6 +1992,9 @@ export default function ExecutiveManagerDashboardPage() {
                     <div className="flex-1">
                       <p className="font-medium">{employee.name}</p>
                       <p className="text-sm text-neutral-600">{employee.email} • {employee.role}</p>
+                      {employee.takenBy ? (
+                        <p className="text-xs text-amber-700">Currently with {employee.takenBy}</p>
+                      ) : null}
                       {employee.assignedCity && (
                         <p className="text-xs text-neutral-500">City: {employee.assignedCity}</p>
                       )}
@@ -1997,8 +2009,8 @@ export default function ExecutiveManagerDashboardPage() {
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <Button variant="outline" onClick={() => setAssignEmployeesDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAssignEmployees} disabled={assigning || selectedEmployeeIds.length === 0}>
-              {assigning ? 'Assigning...' : `Assign ${selectedEmployeeIds.length} Employee(s)`}
+            <Button onClick={handleAssignEmployees} disabled={assigning}>
+              {assigning ? 'Saving...' : `Save ${selectedEmployeeIds.length} BDE(s)`}
             </Button>
           </div>
         </DialogContent>
