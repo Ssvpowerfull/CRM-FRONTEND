@@ -126,6 +126,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
   });
   /** Saved employee in edit mode; fields an older record never had may stay blank. */
   const [original, setOriginal] = useState<Record<string, any> | null>(null);
+  const [loadedTaggedIds, setLoadedTaggedIds] = useState<string[]>([]);
   const [loadingEmployee, setLoadingEmployee] = useState(isEdit);
   const onFile = (key: string) => {
     const value = original?.[key];
@@ -304,6 +305,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         );
         const productIds = Array.isArray(emp.assignedProductIds) ? emp.assignedProductIds : [];
         setProductId(productIds.length ? String(productIds[0]?._id || productIds[0]) : '');
+        setLoadedTaggedIds((Array.isArray(emp.taggedEmployeeIds) ? emp.taggedEmployeeIds : []).map((x: any) => String(x?._id || x)));
       } catch (e: any) {
         if (!cancelled) setErrorMessage(e?.message || 'Failed to load employee');
       } finally {
@@ -640,6 +642,13 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         delete payload.temporaryAddressSameAsPermanent;
       }
       if (!supportsEmployeeTagging(form.role)) delete payload.taggedEmployeeIds;
+      else if (isEdit) {
+        const current = [...form.taggedEmployeeIds].map(String).sort();
+        const loaded = [...loadedTaggedIds].map(String).sort();
+        if (current.length === loaded.length && current.every((id, index) => id === loaded[index])) {
+          delete payload.taggedEmployeeIds;
+        }
+      }
       if (form.role === 'Manager' && productId) payload.assignedProductIds = [productId];
       if (form.role !== 'Trainer') {
         delete payload.trainerProducts;

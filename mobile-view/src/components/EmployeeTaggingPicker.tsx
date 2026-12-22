@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-nati
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { apiService } from '../services/api';
+import { displayRoleName } from '../lib/roleLabels';
 
 import {
   TAGGING_ROLES,
@@ -22,26 +23,43 @@ type Props = {
 
 export default function EmployeeTaggingPicker({ role, selectedIds, onChange, excludeId }: Props) {
   const [options, setOptions] = useState<{ _id: string; name: string; role: string }[]>([]);
+  const [optionsReady, setOptionsReady] = useState(false);
 
   useEffect(() => {
-    if (!supportsEmployeeTagging(role)) return;
+    if (!supportsEmployeeTagging(role)) {
+      setOptions([]);
+      setOptionsReady(false);
+      return;
+    }
+    let cancelled = false;
+    setOptionsReady(false);
     apiService
       .get('/employees?isActive=true')
       .then((data: any) => {
+        if (cancelled) return;
         const list = Array.isArray(data) ? data : [];
         const withoutSelf = list.filter((e: any) => e._id !== excludeId);
         setOptions(filterTagOptions(withoutSelf, role));
+        setOptionsReady(true);
       })
-      .catch(() => setOptions([]));
+      .catch(() => {
+        if (cancelled) return;
+        setOptions([]);
+        setOptionsReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [role, excludeId]);
 
   useEffect(() => {
+    if (!optionsReady) return;
     const allowed = new Set(options.map((o) => o._id));
     const pruned = selectedIds.filter((id) => allowed.has(id));
     if (pruned.length !== selectedIds.length) {
       onChange(pruned);
     }
-  }, [options, role]);
+  }, [options, optionsReady, role]);
 
   if (!supportsEmployeeTagging(role)) return null;
 
@@ -58,9 +76,7 @@ export default function EmployeeTaggingPicker({ role, selectedIds, onChange, exc
       <Text style={styles.title}>{getTaggingSectionLabel(role)}</Text>
       {options.length === 0 ? (
         <Text style={styles.empty}>
-          {role === 'Executive Manager' || role === 'Manager'
-            ? 'No active executives available to tag'
-            : 'No employees available to tag'}
+          No employees at the next level are available to tag
         </Text>
       ) : (
         <ScrollView style={styles.list} nestedScrollEnabled>
@@ -68,7 +84,7 @@ export default function EmployeeTaggingPicker({ role, selectedIds, onChange, exc
             <TouchableOpacity key={e._id} style={styles.row} onPress={() => toggle(e._id)}>
               <View style={[styles.checkbox, selectedIds.includes(e._id) && styles.checkboxOn]} />
               <Text style={styles.label}>
-                {e.name} ({e.role})
+                {e.name} ({displayRoleName(e.role)})
               </Text>
             </TouchableOpacity>
           ))}

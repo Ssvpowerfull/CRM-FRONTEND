@@ -155,6 +155,8 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
   })
   /** The saved employee in edit mode. Fields it never had (older records) may stay blank. */
   const [original, setOriginal] = useState<Record<string, any> | null>(null)
+  /** Tags shown when the edit form opened, including live hierarchy assignments. */
+  const [loadedTaggedIds, setLoadedTaggedIds] = useState<string[]>([])
   const [loadingEmployee, setLoadingEmployee] = useState(isEdit)
   const [uploadingPassbook, setUploadingPassbook] = useState(false)
   const onFile = (key: string) => {
@@ -580,6 +582,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
       emp.temporaryAddressSameAsPermanent === true ||
         (Boolean(permanentAddress.trim()) && permanentAddress === temporaryAddress)
     )
+    setLoadedTaggedIds((Array.isArray(emp.taggedEmployeeIds) ? emp.taggedEmployeeIds : []).map((x: any) => String(x?._id || x)))
     setPayrollDetails(payrollDetailsFromEmployee(emp))
     setBankDetails(bankDetailsFromEmployee(emp))
     const productIds = Array.isArray(emp.assignedProductIds) ? emp.assignedProductIds : []
@@ -988,6 +991,12 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
       }
       if (!supportsEmployeeTagging(form.role)) {
         delete payload.taggedEmployeeIds
+      } else if (isEdit) {
+        const current = [...form.taggedEmployeeIds].map(String).sort()
+        const loaded = [...loadedTaggedIds].map(String).sort()
+        if (current.length === loaded.length && current.every((id, index) => id === loaded[index])) {
+          delete payload.taggedEmployeeIds
+        }
       }
       if (form.role === 'Manager' && productId) {
         payload.assignedProductIds = [productId]
