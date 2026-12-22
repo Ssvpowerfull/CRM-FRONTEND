@@ -42,13 +42,8 @@ export function productsLeftForTraining(productNames: string[], ticked: string[]
   return productNames.filter((name) => !done.has(name.toLowerCase()))
 }
 
-/** Problem with the onboarding checklist, or null. */
-export function onboardingError(checklist: string[], ticked: string[], otherNote: string, productNames: string[]): string | null {
-  if (checklist.length < 2) return 'Select at least two onboarding checklist items'
-  if (checklist.includes('Product Training') && productsLeftForTraining(productNames, ticked).length) {
-    return 'Tick every product before Product Training'
-  }
-  if (checklist.includes('Others') && !otherNote.trim()) return 'Enter what the Others onboarding item is'
+/** Onboarding is optional. A ticked product is checked when the list is saved. */
+export function onboardingError(_checklist: string[], _ticked: string[], _otherNote: string, _productNames: string[]): string | null {
   return null
 }
 
@@ -63,16 +58,16 @@ export type PermanentAddressDetails = {
   state: string
 }
 
-/** Permanent address parts with their labels; every part except District is required. */
+/** Permanent address parts with their labels. Every part is optional. */
 export const PERMANENT_ADDRESS_FIELDS: { key: keyof PermanentAddressDetails; label: string; required: boolean }[] = [
-  { key: 'doorNo', label: 'Door / House No.', required: true },
-  { key: 'street', label: 'Street Name / Locality', required: true },
-  { key: 'villageTownCity', label: 'Village / Town / City', required: true },
-  { key: 'landmark', label: 'Landmark', required: true },
-  { key: 'pincode', label: 'PIN Code', required: true },
-  { key: 'mandal', label: 'Mandal / Sub-District', required: true },
+  { key: 'doorNo', label: 'Door / House No.', required: false },
+  { key: 'street', label: 'Street Name / Locality', required: false },
+  { key: 'villageTownCity', label: 'Village / Town / City', required: false },
+  { key: 'landmark', label: 'Landmark', required: false },
+  { key: 'pincode', label: 'PIN Code', required: false },
+  { key: 'mandal', label: 'Mandal / Sub-District', required: false },
   { key: 'district', label: 'District', required: false },
-  { key: 'state', label: 'State', required: true },
+  { key: 'state', label: 'State', required: false },
 ]
 
 export function emptyPermanentAddress(): PermanentAddressDetails {
@@ -100,10 +95,8 @@ export function formatPermanentAddress(details: PermanentAddressDetails): string
 
 /** Problem with an address (permanent or temporary; both have the same parts), or null. */
 export function permanentAddressError(details: PermanentAddressDetails, title = 'Permanent address'): string | null {
-  for (const { key, label, required } of PERMANENT_ADDRESS_FIELDS) {
-    if (required && !details[key].trim()) return `${title}: ${label} is required`
-  }
-  if (!/^\d{6}$/.test(details.pincode.trim())) return `${title}: PIN Code must contain 6 digits`
+  const pin = details.pincode.trim()
+  if (pin && !/^\d{6}$/.test(pin)) return `${title}: PIN Code must contain 6 digits`
   return null
 }
 

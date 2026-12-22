@@ -62,8 +62,6 @@ type ProductSchool = { schoolName: string; schoolCode: string; zone: string; clu
 type ProductSchoolsResponse = { schools: ProductSchool[] }
 const MULTI_ZONE_ROLES = ['Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator']
 const roleUsesZones = (role: string) => isSingleZoneRole(role) || MULTI_ZONE_ROLES.includes(role)
-const roleRequiresZones = (role: string) =>
-  isSingleZoneRole(role) || ['Trainer', 'Coordinator', 'Senior Coordinator'].includes(role)
 const emptyRelationship = () => ({ employeeId: '', fullName: '', relationship: '', department: '', designation: '' })
 
 /** Stored date as YYYY-MM-DD on the Indian calendar (how the forms save it). */
@@ -166,8 +164,6 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
     if (typeof value === 'boolean') return true
     return value !== undefined && value !== null && value !== 0 && String(value).trim() !== ''
   }
-  /** Required at creation; in edit mode only when the employee already has it on file. */
-  const needs = (key: string) => !isEdit || onFile(key)
   const [uploadingAadhaar, setUploadingAadhaar] = useState(false)
   const [uploadingRefAadhaar, setUploadingRefAadhaar] = useState<number | null>(null)
   const [uploadingPassport, setUploadingPassport] = useState(false)
@@ -694,7 +690,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
       const identityCheck = validateEmployeeIdentityFields({
         firstName: form.firstName,
         lastName: form.lastName,
-        empCode: form.empCode || 'VESPL0001',
+        empCode: form.empCode,
       })
       if (!identityCheck.ok) {
         setIdentityErrors(identityCheck.errors)
@@ -725,75 +721,40 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           ? form.temporaryAddress
           : formatPermanentAddress(form.temporaryAddressDetails)
 
-      if (!form.mobile.trim()) {
-        const message = 'Employee mobile number is required.'
-        setMobileError(message)
-        setError(message)
-        setSubmitting(false)
-        return
-      }
-      const mobileCheck = validateStrictIndianMobile(form.mobile)
-      if (!mobileCheck.ok) {
+      const mobileRaw = form.mobile.trim()
+      const mobileCheck = mobileRaw ? validateStrictIndianMobile(mobileRaw) : { ok: true as const, digits: '' }
+      if (mobileRaw && !mobileCheck.ok) {
         setMobileError(mobileCheck.message)
         setError(mobileCheck.message)
         setSubmitting(false)
         return
       }
-      if (!form.phone.trim() && needs('phone')) {
-        const message = 'Company contact number is required.'
-        setPhoneError(message)
-        setError(message)
-        setSubmitting(false)
-        return
-      }
-      const phoneCheck = validateStrictIndianMobile(form.phone)
-      if (form.phone.trim() && !phoneCheck.ok) {
+      const phoneRaw = form.phone.trim()
+      const phoneCheck = phoneRaw ? validateStrictIndianMobile(phoneRaw) : { ok: true as const, digits: '' }
+      if (phoneRaw && !phoneCheck.ok) {
         setPhoneError('Company contact number must be 10 to 15 digits.')
         setError('Company contact number must be 10 to 15 digits.')
         setSubmitting(false)
         return
       }
-      if (phoneCheck.ok && phoneCheck.digits === mobileCheck.digits) {
+      if (phoneCheck.digits && mobileCheck.digits && phoneCheck.digits === mobileCheck.digits) {
         const message = 'Official contact number and personal mobile number cannot be the same.'
         setPhoneError(message)
         setError(message)
         setSubmitting(false)
         return
       }
-      if (form.hasEmployeeRelationship === null && needs('hasEmployeeRelationship')) {
-        setError('Select Yes or No for the employee relationship declaration')
+      if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+        setError('Enter a valid email')
         setSubmitting(false)
         return
       }
-      if (form.hasEmployeeRelationship) {
-        const relationship = form.employeeRelationshipDetails
-        if (!relationship.employeeId && !legacyRelationship) {
-          setError('Employee Relationship Declaration: select the employee from the list')
-          setSubmitting(false)
-          return
-        }
-        if (!relationship.relationship.trim()) {
-          setError('Employee Relationship Declaration: Relationship is required')
-          setSubmitting(false)
-          return
-        }
-      }
-      if (!form.dateOfBirth && needs('dateOfBirth')) {
-        setError('Date of birth is required')
-        setSubmitting(false)
-        return
-      }
-      if (form.dateOfBirth > todayDate()) {
+      if (form.dateOfBirth && form.dateOfBirth > todayDate()) {
         setError('Date of birth cannot be a future date')
         setSubmitting(false)
         return
       }
-      if (!form.dateOfJoining && needs('dateOfJoining')) {
-        setError('Date of joining is required')
-        setSubmitting(false)
-        return
-      }
-      if (form.dateOfJoining > todayDate()) {
+      if (form.dateOfJoining && form.dateOfJoining > todayDate()) {
         setError('Date of joining cannot be a future date')
         setSubmitting(false)
         return
@@ -804,26 +765,15 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
         setSubmitting(false)
         return
       }
-      const ctc = Number(form.yearlySalary)
-      if (!(ctc > 0) && (needs('yearlySalary') || form.yearlySalary.trim() !== '')) {
-        setError('CTC (per year) is required')
+      const ctc = form.yearlySalary.trim() === '' ? 0 : Number(form.yearlySalary)
+      if (form.yearlySalary.trim() !== '' && !(ctc > 0)) {
+        setError('CTC (per year) must be a valid amount')
         setSubmitting(false)
         return
       }
       const takeHome = form.monthlyTakeHome.trim() === '' ? 0 : Number(form.monthlyTakeHome)
       if (!Number.isFinite(takeHome) || takeHome < 0) {
         setError('Monthly take-home must be a valid amount')
-        setSubmitting(false)
-        return
-      }
-      if (!form.passportPhotoUrl.trim() && needs('passportPhotoUrl')) {
-        setError('Passport size photo PDF is required')
-        setSubmitting(false)
-        return
-      }
-
-      if (form.role === 'Office Team' && !form.designation.trim()) {
-        setError('Enter the designation')
         setSubmitting(false)
         return
       }
@@ -835,56 +785,35 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           ? [form.zone.trim()]
           : []
         : form.zones.map((z) => z.trim()).filter(Boolean)
-      if (roleRequiresZones(form.role) && selectedZones.length === 0) {
-        setError(isSingleZoneRole(form.role) ? 'Zone is required for BDE' : 'Select at least one zone')
-        setSubmitting(false)
-        return
-      }
-      if (isSingleZoneRole(form.role) && !form.cluster?.trim()) {
-        setError('Cluster is required for BDE role')
-        setSubmitting(false)
-        return
-      }
 
-      // Older employees may have no references yet; leave them blank or fill both.
-      const skipReferences =
-        isEdit &&
-        !onFile('references') &&
-        form.references.every((r) => !r.relation && !r.name.trim() && !r.mobile.trim() && !r.aadhaarUrl)
-      for (let i = 0; i < (skipReferences ? 0 : 2); i++) {
+      for (let i = 0; i < 2; i++) {
         const ref = form.references[i]
-        if (!REFERENCE_RELATIONS.includes(ref.relation as any)) {
+        const filled = Boolean(ref.relation || ref.name.trim() || ref.mobile.trim() || ref.aadhaarUrl)
+        if (!filled) continue
+        if (ref.relation && !REFERENCE_RELATIONS.includes(ref.relation as any)) {
           setError(`Family Member ${i + 1}: select relationship (Wife, Husband, Brother, Sister, Father, or Mother)`)
           setSubmitting(false)
           return
         }
-        if (!ref.name.trim()) {
-          setError(`Family Member ${i + 1}: name is required`)
-          setSubmitting(false)
-          return
-        }
-        const refMobile = validateStrictIndianMobile(ref.mobile)
-        if (!refMobile.ok) {
-          setError(`Family Member ${i + 1}: ${refMobile.message}`)
-          setSubmitting(false)
-          return
-        }
-        if (!ref.aadhaarUrl.trim()) {
-          setError(`Family Member ${i + 1}: Aadhaar PDF is required`)
-          setSubmitting(false)
-          return
+        if (ref.mobile.trim()) {
+          const refMobile = validateStrictIndianMobile(ref.mobile)
+          if (!refMobile.ok) {
+            setError(`Family Member ${i + 1}: ${refMobile.message}`)
+            setSubmitting(false)
+            return
+          }
         }
       }
       const refMobiles = form.references.map((r) => {
-        const m = validateStrictIndianMobile(r.mobile)
-        return m.ok ? m.digits : r.mobile.trim()
+        const m = r.mobile.trim() ? validateStrictIndianMobile(r.mobile) : { ok: false as const, digits: '' }
+        return m.ok ? m.digits : ''
       })
       if (refMobiles[0] && refMobiles[0] === refMobiles[1]) {
         setError('Family Member 1 and Family Member 2 cannot have the same mobile number')
         setSubmitting(false)
         return
       }
-      if (!keepLegacyPermanentAddress && !(isEdit && addressPartsBlank && !onFile('permanentAddressDetails') && !onFile('permanentAddress'))) {
+      if (!keepLegacyPermanentAddress) {
         const addressError = permanentAddressError(form.permanentAddressDetails)
         if (addressError) {
           setError(addressError)
@@ -892,11 +821,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           return
         }
       }
-      const skipTemporaryParts =
-        sameAsPermanent ||
-        keepLegacyTemporaryAddress ||
-        (isEdit && temporaryPartsBlank && !onFile('temporaryAddressDetails') && !onFile('temporaryAddress') && !onFile('address1'))
-      if (!skipTemporaryParts) {
+      if (!sameAsPermanent && !keepLegacyTemporaryAddress) {
         const temporaryError = permanentAddressError(form.temporaryAddressDetails, 'Temporary address')
         if (temporaryError) {
           setError(temporaryError)
@@ -904,47 +829,15 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           return
         }
       }
-      if (!form.aadhaarUrl.trim() && needs('aadhaarUrl')) {
-        setError('Aadhaar upload is required')
-        setSubmitting(false)
-        return
-      }
       const pickedLocation = validLatLng(form.locationLatitude, form.locationLongitude)
       if ((form.locationLatitude || form.locationLongitude) && !pickedLocation) {
         setError('Enter a valid latitude and longitude, or pin the location on the map')
         setSubmitting(false)
         return
       }
-      const hadLocation = onFile('locationPhotoUrl') || onFile('locationLatitude')
-      if (!pickedLocation && !form.locationPhotoUrl.trim() && (!isEdit || hadLocation)) {
-        setError('Location is required: pin it on the map or enter latitude and longitude')
-        setSubmitting(false)
-        return
-      }
-      const keepLegacyManager = isEdit && original?.role === 'Manager' && !onFile('assignedProductIds') && !productId
       const keepLegacyTrainer =
         isEdit && original?.role === 'Trainer' && !onFile('trainerProducts') && !form.trainerProducts.length && !form.verticalManagerId
-      if (form.role === 'Manager' && !productId && !keepLegacyManager) {
-        setError('Select the product for this Product Manager')
-        setSubmitting(false)
-        return
-      }
-      if (form.role === 'Trainer' && !keepLegacyTrainer) {
-        if (!form.trainerProducts.length) {
-          setError('Select at least one product for this Trainer')
-          setSubmitting(false)
-          return
-        }
-        if (!form.verticalManagerId) {
-          setError('Select the Product Head for this Trainer')
-          setSubmitting(false)
-          return
-        }
-      }
-      const skipOnboarding = isEdit && !onFile('onboardingChecklist') && form.onboardingChecklist.length === 0
-      const checklistError = skipOnboarding
-        ? null
-        : onboardingError(form.onboardingChecklist, form.onboardingProductTraining, form.onboardingOtherNote, productNames)
+      const checklistError = onboardingError(form.onboardingChecklist, form.onboardingProductTraining, form.onboardingOtherNote, productNames)
       if (checklistError) {
         setError(checklistError)
         setSubmitting(false)
@@ -967,25 +860,27 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           identityCheck.values.firstName ||
           'Executive',
         address1: temporaryAddress,
-        yearlySalary: Number(form.yearlySalary),
+        yearlySalary: ctc,
         ...payrollDetailsPayload(payrollDetails),
         ...bankDetailsPayload(bankDetails),
         monthlyTakeHome: form.monthlyTakeHome.trim() === '' ? 0 : Number(form.monthlyTakeHome),
         references: form.references.map((r) => {
-          const m = validateStrictIndianMobile(r.mobile)
-          return { ...r, mobile: m.ok ? m.digits : r.mobile }
+          const raw = r.mobile.trim()
+          if (!raw) return { ...r, mobile: '' }
+          const m = validateStrictIndianMobile(raw)
+          return { ...r, mobile: m.ok ? m.digits : raw }
         }),
       }
       // Only include cluster if role is Executive
       if (form.role !== 'Executive') {
         delete payload.cluster
       }
-      if (keepLegacyPermanentAddress || (isEdit && addressPartsBlank)) {
+      if (keepLegacyPermanentAddress) {
         delete payload.permanentAddressDetails
       }
       payload.temporaryAddressSameAsPermanent = sameAsPermanent
       payload.temporaryAddressDetails = sameAsPermanent ? form.permanentAddressDetails : form.temporaryAddressDetails
-      if (keepLegacyTemporaryAddress || (sameAsPermanent && keepLegacyPermanentAddress) || (isEdit && !sameAsPermanent && temporaryPartsBlank)) {
+      if (keepLegacyTemporaryAddress || (sameAsPermanent && keepLegacyPermanentAddress)) {
         delete payload.temporaryAddressDetails
         delete payload.temporaryAddressSameAsPermanent
       }
@@ -998,8 +893,8 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           delete payload.taggedEmployeeIds
         }
       }
-      if (form.role === 'Manager' && productId) {
-        payload.assignedProductIds = [productId]
+      if (form.role === 'Manager') {
+        payload.assignedProductIds = productId ? [productId] : []
       }
       delete payload.password
       if (isEdit) {
@@ -1008,17 +903,10 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           delete payload.hasEmployeeRelationship
           delete payload.employeeRelationshipDetails
         }
-        if (skipOnboarding) {
-          delete payload.onboardingChecklist
-          delete payload.onboardingProductTraining
-          delete payload.onboardingOtherNote
-        }
         if (form.role === 'Trainer' && keepLegacyTrainer) {
           delete payload.trainerProducts
           delete payload.verticalManagerId
         }
-        if (!temporaryAddress.trim()) delete payload.address1
-        if (!permanentAddressText.trim()) delete payload.permanentAddress
         await apiRequest(`/employees/${employeeId}`, {
           method: 'PUT',
           body: JSON.stringify(payload),
@@ -1109,11 +997,11 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             )}
           </div>
           <div>
-            <Label>Email Id *</Label>
-            <Input className="bg-white text-neutral-900" type="email" name="email" value={form.email} onChange={onChange} placeholder="Email" required />
+            <Label>Email Id</Label>
+            <Input className="bg-white text-neutral-900" type="email" name="email" value={form.email} onChange={onChange} placeholder="Email" />
           </div>
           <div>
-            <Label>Date of birth *</Label>
+            <Label>Date of birth</Label>
             <div className="grid grid-cols-3 gap-2">
               <Select value={dobParts.day || undefined} onValueChange={(day) => applyDob({ ...dobParts, day })}>
                 <SelectTrigger className="bg-white text-neutral-900">
@@ -1148,7 +1036,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             </div>
           </div>
           <div>
-            <Label>Date of joining *</Label>
+            <Label>Date of joining</Label>
             <div className="grid grid-cols-3 gap-2">
               <Select value={dojParts.day || undefined} onValueChange={(day) => applyDoj({ ...dojParts, day })}>
                 <SelectTrigger className="bg-white text-neutral-900">
@@ -1183,7 +1071,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             </div>
           </div>
           <div>
-            <Label htmlFor="yearlySalary">CTC (₹ per year) *</Label>
+            <Label htmlFor="yearlySalary">CTC (₹ per year)</Label>
             <Input
               id="yearlySalary"
               type="number"
@@ -1256,7 +1144,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             </p>
           </div>
           <div>
-            <Label>Contact No (Company) *</Label>
+            <Label>Contact No (Company)</Label>
             <Input
               className={`bg-white text-neutral-900 ${phoneError ? 'border-red-500' : ''}`}
               name="phone"
@@ -1265,14 +1153,13 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               placeholder="10 to 15 digits"
               inputMode="numeric"
               maxLength={15}
-              required
             />
             {phoneError && (
               <p className="text-xs text-red-600 mt-1">{phoneError}</p>
             )}
           </div>
           <div>
-            <Label>Mobile No (Personal) *</Label>
+            <Label>Mobile No (Personal)</Label>
             <Input
               className={`bg-white text-neutral-900 ${mobileError ? 'border-red-500' : ''}`}
               type="tel"
@@ -1282,7 +1169,6 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               onChange={onChange}
               placeholder="10 to 15 digits"
               maxLength={15}
-              required
             />
             {mobileError && (
               <p className="text-xs text-red-600 mt-1">{mobileError}</p>
@@ -1290,7 +1176,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           </div>
           <fieldset className="md:col-span-2 rounded-lg border border-neutral-200 bg-white p-4">
             <legend className="px-1 text-base font-semibold text-neutral-900">
-              Employee Relationship Declaration *
+              Employee Relationship Declaration
             </legend>
             <p className="mt-1 text-sm text-neutral-700">
               Do you have any relatives, family members, or personal connections currently employed by Viswam EduTech Solutions Pvt. Ltd.?
@@ -1340,7 +1226,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             {form.hasEmployeeRelationship === true && (
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
-                  <Label htmlFor="relationship-employee">Employee Name *</Label>
+                  <Label htmlFor="relationship-employee">Employee Name</Label>
                   <SearchableSelect
                     id="relationship-employee"
                     className="mt-1"
@@ -1365,7 +1251,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                   <Input id="relationship-full-name" className="mt-1 bg-neutral-100 text-neutral-900" value={form.employeeRelationshipDetails.fullName} readOnly placeholder="Filled from the selected employee" />
                 </div>
                 <div>
-                  <Label htmlFor="relationship-type">Relationship *</Label>
+                  <Label htmlFor="relationship-type">Relationship</Label>
                   <Input
                     id="relationship-type"
                     className="mt-1 bg-white text-neutral-900"
@@ -1380,7 +1266,6 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                       }))
                     }
                     placeholder="e.g. Brother, spouse, friend"
-                    required
                   />
                 </div>
                 <div>
@@ -1394,7 +1279,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               </div>
             )}
           </fieldset>
-          <div className="md:col-span-2 text-lg font-semibold mt-4">Permanent Address *</div>
+          <div className="md:col-span-2 text-lg font-semibold mt-4">Permanent Address</div>
           {isEdit && isBlankPermanentAddress(form.permanentAddressDetails) && form.permanentAddress.trim() && (
             <p className="md:col-span-2 -mt-2 text-xs text-neutral-500">Saved earlier as: {form.permanentAddress}. Fill in the parts below to update it.</p>
           )}
@@ -1414,7 +1299,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               {key === 'pincode' && !loadingPincode && <p className="text-xs text-neutral-500 mt-1">PIN Code fills District, State and Zone.</p>}
             </div>
           ))}
-          <div className="md:col-span-2 text-lg font-semibold mt-4">Temporary Address *</div>
+          <div className="md:col-span-2 text-lg font-semibold mt-4">Temporary Address</div>
           <div className="md:col-span-2 flex items-center gap-2">
             <input
               id="sameAsPermanent"
@@ -1449,9 +1334,9 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             </div>
           ))}
 
-          <div className="md:col-span-2 text-lg font-semibold mb-2 mt-4">Documents *</div>
+          <div className="md:col-span-2 text-lg font-semibold mb-2 mt-4">Documents</div>
           <div>
-            <Label>Aadhaar upload *</Label>
+            <Label>Aadhaar upload</Label>
             <Input
               className="bg-white"
               type="file"
@@ -1493,7 +1378,6 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           </div>
           <div className="md:col-span-2">
             <LocationPicker
-              required
               latitude={form.locationLatitude}
               longitude={form.locationLongitude}
               onChange={(locationLatitude, locationLongitude) => setForm((f) => ({ ...f, locationLatitude, locationLongitude }))}
@@ -1505,7 +1389,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             ) : null}
           </div>
           <div>
-            <Label>Passport size photo (PDF) *</Label>
+            <Label>Passport size photo (PDF)</Label>
             <Input
               className="bg-white"
               type="file"
@@ -1546,11 +1430,11 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             </p>
           </div>
 
-          <div className="md:col-span-2 text-lg font-semibold mb-2 mt-4">Family Details *</div>
+          <div className="md:col-span-2 text-lg font-semibold mb-2 mt-4">Family Details</div>
           {[0, 1].map((idx) => (
             <div key={idx} className="md:col-span-2 grid grid-cols-1 md:grid-cols-4 gap-4 border border-neutral-200 rounded p-3 bg-white">
               <div>
-                <Label>Family Member {idx + 1} — Relationship *</Label>
+                <Label>Family Member {idx + 1} — Relationship</Label>
                 <Select
                   value={form.references[idx].relation}
                   onValueChange={(v) =>
@@ -1574,7 +1458,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                 </Select>
               </div>
               <div>
-                <Label>Name *</Label>
+                <Label>Name</Label>
                 <Input
                   className="bg-white"
                   value={form.references[idx].name}
@@ -1586,11 +1470,10 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                     })
                   }
                   placeholder="Family member name"
-                  required
                 />
               </div>
               <div>
-                <Label>Mobile *</Label>
+                <Label>Mobile</Label>
                 <Input
                   className="bg-white"
                   type="tel"
@@ -1608,11 +1491,10 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                     })
                   }
                   placeholder="10 to 15 digits"
-                  required
                 />
               </div>
               <div>
-                <Label>Aadhaar upload *</Label>
+                <Label>Aadhaar upload</Label>
                 <Input
                   className="bg-white"
                   type="file"
@@ -1665,7 +1547,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
 
           <div className="md:col-span-2 text-lg font-semibold mb-2 mt-4">User Type</div>
           <div>
-            <Label>User Type *</Label>
+            <Label>User Type</Label>
             <Select
               value={form.role}
               onValueChange={(v) => {
@@ -1766,7 +1648,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           )}
           {!roleUsesZones(form.role) ? null : isSingleZoneRole(form.role) ? (
             <div>
-              <Label>{isSingleZoneRole(form.role) ? 'BDE Zone *' : 'Zone *'}</Label>
+              <Label>{isSingleZoneRole(form.role) ? 'BDE Zone' : 'Zone'}</Label>
               <Select
                 value={form.zone}
                 onValueChange={(zone) =>
@@ -1790,12 +1672,12 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                 </SelectContent>
               </Select>
               <p className="mt-1 text-xs text-neutral-500">
-                Required. This zone routes the BDE approval to its assigned Zonal Manager.
+                This zone routes the BDE approval to its assigned Zonal Manager.
               </p>
             </div>
           ) : (
             <div className="md:col-span-2">
-              <Label>Zones{form.role === 'Executive Manager' ? ' (optional)' : ' *'}</Label>
+              <Label>Zones</Label>
               <p className="text-xs text-neutral-500 mb-2">
                 {form.role === 'Executive Manager'
                   ? 'You may create the Zonal Manager first and assign zones later from Zones & Clusters.'
@@ -1821,7 +1703,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           )}
           {form.role === 'Executive' && (
             <div className="md:col-span-2">
-              <Label>Cluster *</Label>
+              <Label>Cluster</Label>
               <Select
                 value={form.cluster}
                 onValueChange={(cluster) =>
@@ -1852,21 +1734,20 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           )}
           {form.role === 'Office Team' && (
             <div>
-              <Label>Designation *</Label>
+              <Label>Designation</Label>
               <Input
                 className="bg-white text-neutral-900"
                 name="designation"
                 value={form.designation}
                 onChange={onChange}
                 placeholder="Enter designation"
-                required
               />
             </div>
           )}
           {form.role === 'Manager' && (
             <div className="md:col-span-2 space-y-3">
               <div>
-                <Label>Product *</Label>
+                <Label>Product</Label>
                 <Select value={productId || undefined} onValueChange={setProductId}>
                   <SelectTrigger className="bg-white text-neutral-900">
                     <SelectValue placeholder={productsLoading ? 'Loading products…' : 'Select product'} />
@@ -1912,7 +1793,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           {form.role === 'Trainer' && (
             <div className="md:col-span-2 space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
               <div>
-                <Label>Trainer Products *</Label>
+                <Label>Trainer Products</Label>
                 <p className="mt-1 text-xs text-neutral-500">
                   Select every product this trainer can handle. The Product Head dashboard will show only matching trainers.
                 </p>
@@ -1940,11 +1821,11 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                 )}
               </div>
               <div>
-                <Label>Product Head *</Label>
+                <Label>Product Head</Label>
                 <Select
                   value={form.verticalManagerId || undefined}
                   onValueChange={(value) => setForm((current) => ({ ...current, verticalManagerId: value }))}
-                  disabled={!form.trainerProducts.length || eligibleProductHeads.length === 0}
+                  disabled={eligibleProductHeads.length === 0}
                 >
                   <SelectTrigger className="bg-white text-neutral-900">
                     <SelectValue placeholder="Select Product Head" />
@@ -1997,11 +1878,11 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
 
           {error && <div className="md:col-span-2 text-red-600 text-sm">{error}</div>}
           <div className="md:col-span-2">
-            <div className="text-lg font-semibold mb-1">Onboarding Checklist *</div>
-            <p className="mb-2 text-xs text-neutral-600">Select at least two items. Product Training can be ticked after every product is ticked.</p>
+            <div className="text-lg font-semibold mb-1">Onboarding Checklist</div>
+            <p className="mb-2 text-xs text-neutral-600">Optional. Tick the items that apply.</p>
             <div className="space-y-2 border rounded p-3 bg-white">
               {ONBOARDING_ITEMS.map((item) => {
-                const locked = item === 'Product Training' && productsLeft.length > 0 && !form.onboardingChecklist.includes(item)
+                const locked = false
                 return (
                   <div key={item}>
                     <label className={`flex items-center gap-2 text-sm ${locked ? 'text-neutral-400' : ''}`}>
@@ -2044,7 +1925,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
                         name="onboardingOtherNote"
                         value={form.onboardingOtherNote}
                         onChange={onChange}
-                        placeholder="What is it? (required)"
+                        placeholder="What is it?"
                       />
                     )}
                   </div>

@@ -55,8 +55,6 @@ const REFERENCE_RELATIONS = ['Wife', 'Husband', 'Brother', 'Sister', 'Father', '
 const MULTI_ZONE_ROLES = ['Executive Manager', 'Trainer', 'Coordinator', 'Senior Coordinator'];
 const isSingleZoneRole = (role: string) => ['Executive', 'Sales BDE', 'Employee', 'BDE'].includes(role);
 const roleUsesZones = (role: string) => isSingleZoneRole(role) || MULTI_ZONE_ROLES.includes(role);
-const roleRequiresZones = (role: string) => isSingleZoneRole(role) || ['Trainer', 'Coordinator', 'Senior Coordinator'].includes(role);
-
 type Reference = { relation: string; name: string; mobile: string; aadhaarUrl: string };
 type Product = { _id: string; productName: string };
 type EmployeeOption = { _id: string; name: string; role: string; department?: string; designation?: string; assignedProductIds?: Array<string | { _id?: string }> };
@@ -135,8 +133,6 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
     if (typeof value === 'boolean') return true;
     return value !== undefined && value !== null && value !== 0 && String(value).trim() !== '';
   };
-  /** Required at creation; in edit mode only when the employee already has it on file. */
-  const needs = (key: string) => !isEdit || onFile(key);
   const [sameAsPermanent, setSameAsPermanent] = useState(false);
   const [productId, setProductId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
@@ -526,32 +522,20 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         ? form.temporaryAddress
         : formatPermanentAddress(form.temporaryAddressDetails);
     if (!form.firstName?.trim()) return fail('First Name is required');
-    if (!form.email?.trim()) return fail('Email is required');
-    if (!form.mobile.trim()) return fail('Employee mobile number is required.');
-    if (!/^\d{10,15}$/.test(form.mobile)) return fail('Enter a mobile number with 10 to 15 digits.');
-    if (!form.phone.trim() && needs('phone')) return fail('Company contact number is required.');
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return fail('Enter a valid email');
+    if (form.mobile.trim() && !/^\d{10,15}$/.test(form.mobile)) return fail('Enter a mobile number with 10 to 15 digits.');
     if (form.phone.trim() && !/^\d{10,15}$/.test(form.phone)) return fail('Company contact number must be 10 to 15 digits.');
-    if (form.phone && form.phone === form.mobile) return fail('Official contact number and personal mobile number cannot be the same.');
-    if (form.hasEmployeeRelationship === null && needs('hasEmployeeRelationship')) return fail('Select Yes or No for the employee relationship declaration');
-    if (form.hasEmployeeRelationship) {
-      const r = form.employeeRelationshipDetails;
-      if (!r.employeeId && !legacyRelationship) return fail('Employee Relationship Declaration: select the employee from the list');
-      if (!r.relationship.trim()) return fail('Employee Relationship Declaration: Relationship is required');
-    }
-    if (!form.dateOfBirth && needs('dateOfBirth')) return fail('Date of birth is required');
+    if (form.phone.trim() && form.mobile.trim() && form.phone === form.mobile) return fail('Official contact number and personal mobile number cannot be the same.');
     if (form.dateOfBirth && !isIsoDate(form.dateOfBirth)) return fail('Pick a valid date of birth');
-    if (form.dateOfBirth > todayDate()) return fail('Date of birth cannot be a future date');
-    if (!form.dateOfJoining && needs('dateOfJoining')) return fail('Date of joining is required');
+    if (form.dateOfBirth && form.dateOfBirth > todayDate()) return fail('Date of birth cannot be a future date');
     if (form.dateOfJoining && !isIsoDate(form.dateOfJoining)) return fail('Pick a valid date of joining');
-    if (form.dateOfJoining > todayDate()) return fail('Date of joining cannot be a future date');
-    const ctc = Number(form.yearlySalary);
-    if (!(ctc > 0) && (needs('yearlySalary') || form.yearlySalary.trim() !== '')) return fail('CTC (per year) is required');
+    if (form.dateOfJoining && form.dateOfJoining > todayDate()) return fail('Date of joining cannot be a future date');
+    const ctc = form.yearlySalary.trim() === '' ? 0 : Number(form.yearlySalary);
+    if (form.yearlySalary.trim() !== '' && !(ctc > 0)) return fail('CTC (per year) must be a valid amount');
     const takeHome = form.monthlyTakeHome.trim() === '' ? 0 : Number(form.monthlyTakeHome);
     if (!Number.isFinite(takeHome) || takeHome < 0) return fail('Monthly take-home must be a valid amount');
     const bankError = bankDetailsError(form);
     if (bankError) return fail(bankError);
-    if (!form.passportPhotoUrl.trim() && needs('passportPhotoUrl')) return fail('Passport size photo PDF is required');
-    if (form.role === 'Office Team' && !form.designation.trim()) return fail('Enter the designation');
 
     const selectedZones = !usesZones
       ? []
@@ -560,61 +544,34 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           ? [form.zone.trim()]
           : []
         : form.zones.map((z) => z.trim()).filter(Boolean);
-    if (roleRequiresZones(form.role) && selectedZones.length === 0) {
-      return fail(singleZone ? 'Zone is required for BDE' : 'Select at least one zone');
-    }
-    if (singleZone && !form.cluster?.trim()) return fail('Cluster is required for BDE role');
 
-    // Older employees may have no references yet; leave both blank or fill both.
-    const skipReferences =
-      isEdit &&
-      !onFile('references') &&
-      form.references.every((r) => !r.relation && !r.name.trim() && !r.mobile.trim() && !r.aadhaarUrl);
-    for (let i = 0; i < (skipReferences ? 0 : 2); i++) {
+    for (let i = 0; i < 2; i++) {
       const ref = form.references[i];
-      if (!REFERENCE_RELATIONS.includes(ref.relation)) {
+      const filled = Boolean(ref.relation || ref.name.trim() || ref.mobile.trim() || ref.aadhaarUrl);
+      if (!filled) continue;
+      if (ref.relation && !REFERENCE_RELATIONS.includes(ref.relation)) {
         return fail(`Family Member ${i + 1}: select relationship (Wife, Husband, Brother, Sister, Father, or Mother)`);
       }
-      if (!ref.name.trim()) return fail(`Family Member ${i + 1}: name is required`);
-      if (!/^\d{10,15}$/.test(ref.mobile)) return fail(`Family Member ${i + 1}: enter a mobile number with 10 to 15 digits`);
-      if (!ref.aadhaarUrl.trim()) return fail(`Family Member ${i + 1}: Aadhaar PDF is required`);
+      if (ref.mobile.trim() && !/^\d{10,15}$/.test(ref.mobile)) return fail(`Family Member ${i + 1}: enter a mobile number with 10 to 15 digits`);
     }
-    if (!skipReferences && form.references[0].mobile === form.references[1].mobile) {
+    if (form.references[0].mobile.trim() && form.references[0].mobile === form.references[1].mobile) {
       return fail('Family Member 1 and Family Member 2 cannot have the same mobile number');
     }
-    if (!keepLegacyPermanentAddress && !(isEdit && addressPartsBlank && !onFile('permanentAddressDetails') && !onFile('permanentAddress'))) {
+    if (!keepLegacyPermanentAddress) {
       const addressError = permanentAddressError(form.permanentAddressDetails);
       if (addressError) return fail(addressError);
     }
-    const skipTemporaryParts =
-      sameAsPermanent ||
-      keepLegacyTemporaryAddress ||
-      (isEdit && temporaryPartsBlank && !onFile('temporaryAddressDetails') && !onFile('temporaryAddress') && !onFile('address1'));
-    if (!skipTemporaryParts) {
+    if (!sameAsPermanent && !keepLegacyTemporaryAddress) {
       const temporaryError = permanentAddressError(form.temporaryAddressDetails, 'Temporary address');
       if (temporaryError) return fail(temporaryError);
     }
-    if (!form.aadhaarUrl.trim() && needs('aadhaarUrl')) return fail('Aadhaar upload is required');
     const pickedLocation = validLatLng(form.locationLatitude, form.locationLongitude);
     if ((form.locationLatitude || form.locationLongitude) && !pickedLocation) {
       return fail('Enter a valid latitude and longitude, or pin the location on the map');
     }
-    const hadLocation = onFile('locationPhotoUrl') || onFile('locationLatitude');
-    if (!pickedLocation && !form.locationPhotoUrl.trim() && (!isEdit || hadLocation)) {
-      return fail('Location is required: pin it on the map or enter latitude and longitude');
-    }
-    const keepLegacyManager = isEdit && original?.role === 'Manager' && !onFile('assignedProductIds') && !productId;
     const keepLegacyTrainer =
       isEdit && original?.role === 'Trainer' && !onFile('trainerProducts') && !form.trainerProducts.length && !form.verticalManagerId;
-    if (form.role === 'Manager' && !productId && !keepLegacyManager) return fail('Select the product for this Product Manager');
-    if (form.role === 'Trainer' && !keepLegacyTrainer) {
-      if (!form.trainerProducts.length) return fail('Select at least one product for this Trainer');
-      if (!form.verticalManagerId) return fail('Select the Product Head for this Trainer');
-    }
-    const skipOnboarding = isEdit && !onFile('onboardingChecklist') && form.onboardingChecklist.length === 0;
-    const checklistError = skipOnboarding
-      ? null
-      : onboardingError(form.onboardingChecklist, form.onboardingProductTraining, form.onboardingOtherNote, productNames);
+    const checklistError = onboardingError(form.onboardingChecklist, form.onboardingProductTraining, form.onboardingOtherNote, productNames);
     if (checklistError) return fail(checklistError);
 
     setSubmitting(true);
@@ -634,10 +591,10 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         empCode: form.empCode.trim() || undefined,
       };
       if (form.role !== 'Executive') delete payload.cluster;
-      if (keepLegacyPermanentAddress || (isEdit && addressPartsBlank)) delete payload.permanentAddressDetails;
+      if (keepLegacyPermanentAddress) delete payload.permanentAddressDetails;
       payload.temporaryAddressSameAsPermanent = sameAsPermanent;
       payload.temporaryAddressDetails = sameAsPermanent ? form.permanentAddressDetails : form.temporaryAddressDetails;
-      if (keepLegacyTemporaryAddress || (sameAsPermanent && keepLegacyPermanentAddress) || (isEdit && !sameAsPermanent && temporaryPartsBlank)) {
+      if (keepLegacyTemporaryAddress || (sameAsPermanent && keepLegacyPermanentAddress)) {
         delete payload.temporaryAddressDetails;
         delete payload.temporaryAddressSameAsPermanent;
       }
@@ -649,7 +606,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           delete payload.taggedEmployeeIds;
         }
       }
-      if (form.role === 'Manager' && productId) payload.assignedProductIds = [productId];
+      if (form.role === 'Manager') payload.assignedProductIds = productId ? [productId] : [];
       if (form.role !== 'Trainer') {
         delete payload.trainerProducts;
         delete payload.verticalManagerId;
@@ -661,17 +618,10 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           delete payload.hasEmployeeRelationship;
           delete payload.employeeRelationshipDetails;
         }
-        if (skipOnboarding) {
-          delete payload.onboardingChecklist;
-          delete payload.onboardingProductTraining;
-          delete payload.onboardingOtherNote;
-        }
-        if (!permanentAddressText.trim()) delete payload.permanentAddress;
         if (form.role === 'Trainer' && keepLegacyTrainer) {
           delete payload.trainerProducts;
           delete payload.verticalManagerId;
         }
-        if (!temporaryAddress.trim()) delete payload.address1;
         await apiService.put(`/employees/${editId}`, payload);
         setSuccessMessage('Employee updated.');
         scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -768,16 +718,16 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           <FormField label="Last Name" value={form.lastName} onChangeText={(t: string) => setForm((f) => ({ ...f, lastName: t }))} placeholder="Last Name" />
           <FormField label="Emp ID / Code" value={form.empCode} onChangeText={(t: string) => setForm((f) => ({ ...f, empCode: t }))} placeholder="Auto-assigned if left blank" />
           <View style={styles.fieldContainer}>
-            <WebLabel>Date of birth *</WebLabel>
-            <DateField placeholder="Date of birth *" value={form.dateOfBirth} onChange={(t: string) => setForm((f) => ({ ...f, dateOfBirth: t.trim() }))} />
+            <WebLabel>Date of birth</WebLabel>
+            <DateField placeholder="Date of birth" value={form.dateOfBirth} onChange={(t: string) => setForm((f) => ({ ...f, dateOfBirth: t.trim() }))} />
           </View>
           <View style={styles.fieldContainer}>
-            <WebLabel>Date of joining *</WebLabel>
-            <DateField placeholder="Date of joining *" value={form.dateOfJoining} onChange={(t: string) => setForm((f) => ({ ...f, dateOfJoining: t.trim() }))} />
+            <WebLabel>Date of joining</WebLabel>
+            <DateField placeholder="Date of joining" value={form.dateOfJoining} onChange={(t: string) => setForm((f) => ({ ...f, dateOfJoining: t.trim() }))} />
           </View>
 
           <View style={styles.fieldContainer}>
-            <WebLabel>Employee Relationship Declaration *</WebLabel>
+            <WebLabel>Employee Relationship Declaration</WebLabel>
             <Text style={styles.helper}>
               Do you have any relatives, family members, or personal connections currently employed by Viswam EduTech Solutions Pvt. Ltd.?
             </Text>
@@ -805,7 +755,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           {form.hasEmployeeRelationship ? (
             <>
               <View style={styles.fieldContainer}>
-                <WebLabel>Employee Name *</WebLabel>
+                <WebLabel>Employee Name</WebLabel>
                 {form.employeeRelationshipDetails.employeeId ? (
                   <View style={styles.pickedRow}>
                     <Text style={styles.pickedText}>{form.employeeRelationshipDetails.fullName}</Text>
@@ -845,7 +795,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
               </View>
               <ReadOnlyField label="Full Name" value={form.employeeRelationshipDetails.fullName} />
               <FormField
-                label="Relationship *"
+                label="Relationship"
                 value={form.employeeRelationshipDetails.relationship}
                 placeholder="e.g. Brother, spouse, friend"
                 onChangeText={(t: string) =>
@@ -859,12 +809,12 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         </PageSection>
 
         <PageSection title="Contact">
-          <FormField label="Email Id *" value={form.email} onChangeText={(t: string) => setForm((f) => ({ ...f, email: t }))} placeholder="Email" keyboardType="email-address" />
-          <FormField label="Company contact number *" value={form.phone} onChangeText={(v: string) => setForm((f) => ({ ...f, phone: sanitizeDigits(v) }))} placeholder="10 to 15 digits" keyboardType="phone-pad" maxLength={15} />
-          <FormField label="Personal mobile *" value={form.mobile} onChangeText={(v: string) => setForm((f) => ({ ...f, mobile: sanitizeDigits(v) }))} placeholder="10 to 15 digits" keyboardType="phone-pad" maxLength={15} />
+          <FormField label="Email Id" value={form.email} onChangeText={(t: string) => setForm((f) => ({ ...f, email: t }))} placeholder="Email" keyboardType="email-address" />
+          <FormField label="Company contact number" value={form.phone} onChangeText={(v: string) => setForm((f) => ({ ...f, phone: sanitizeDigits(v) }))} placeholder="10 to 15 digits" keyboardType="phone-pad" maxLength={15} />
+          <FormField label="Personal mobile" value={form.mobile} onChangeText={(v: string) => setForm((f) => ({ ...f, mobile: sanitizeDigits(v) }))} placeholder="10 to 15 digits" keyboardType="phone-pad" maxLength={15} />
         </PageSection>
 
-        <PageSection title="Permanent Address *" description="PIN Code fills District, State and Zone.">
+        <PageSection title="Permanent Address" description="PIN Code fills District, State and Zone.">
           {isEdit && isBlankPermanentAddress(form.permanentAddressDetails) && form.permanentAddress.trim() ? (
             <Text style={styles.lookupText}>Saved earlier as: {form.permanentAddress}. Fill in the parts below to update it.</Text>
           ) : null}
@@ -883,7 +833,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           ))}
         </PageSection>
 
-        <PageSection title="Temporary Address *">
+        <PageSection title="Temporary Address">
           <Check checked={sameAsPermanent} label="Same as permanent address" onPress={() => setSameAsPermanent((v) => !v)} />
           {isEdit && !sameAsPermanent && isBlankPermanentAddress(form.temporaryAddressDetails) && form.temporaryAddress.trim() ? (
             <Text style={styles.lookupText}>Saved earlier as: {form.temporaryAddress}. Fill in the parts below to update it.</Text>
@@ -906,7 +856,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         </PageSection>
 
         <PageSection title="Documents" description="PDF files only.">
-          <UploadRow label="Aadhaar *" url={form.aadhaarUrl} kind="aadhaar" uploadKey="aadhaar" onUrl={(u) => setForm((f) => ({ ...f, aadhaarUrl: u }))} />
+          <UploadRow label="Aadhaar" url={form.aadhaarUrl} kind="aadhaar" uploadKey="aadhaar" onUrl={(u) => setForm((f) => ({ ...f, aadhaarUrl: u }))} />
           <EmployeeLocationPicker
             required
             latitude={form.locationLatitude}
@@ -918,24 +868,24 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
               <Text style={{ fontSize: 12, color: '#1D4ED8', marginBottom: 8 }}>Older location file: {employeeDocName(form.locationPhotoUrl)}</Text>
             </TouchableOpacity>
           ) : null}
-          <UploadRow label="Passport size photo *" url={form.passportPhotoUrl} kind="passport" uploadKey="passport" onUrl={(u) => setForm((f) => ({ ...f, passportPhotoUrl: u }))} />
+          <UploadRow label="Passport size photo" url={form.passportPhotoUrl} kind="passport" uploadKey="passport" onUrl={(u) => setForm((f) => ({ ...f, passportPhotoUrl: u }))} />
         </PageSection>
 
-        <PageSection title="Family Details *" description="Two family members, each with an Aadhaar PDF.">
+        <PageSection title="Family Details" description="Optional. Add a family member if you have the details.">
           {[0, 1].map((idx) => (
             <View key={idx} style={styles.refCard}>
               <Text style={styles.refTitle}>Family Member {idx + 1}</Text>
               <WebSelect
-                label="Relationship *"
+                label="Relationship"
                 value={form.references[idx].relation}
                 placeholder="Select relationship"
                 onValueChange={(v) => setReference(idx, { relation: v })}
                 items={REFERENCE_RELATIONS.map((r) => ({ label: r, value: r }))}
               />
-              <FormField label="Name *" value={form.references[idx].name} onChangeText={(t: string) => setReference(idx, { name: t })} />
-              <FormField label="Mobile *" value={form.references[idx].mobile} onChangeText={(t: string) => setReference(idx, { mobile: sanitizeDigits(t) })} keyboardType="phone-pad" maxLength={15} />
+              <FormField label="Name" value={form.references[idx].name} onChangeText={(t: string) => setReference(idx, { name: t })} />
+              <FormField label="Mobile" value={form.references[idx].mobile} onChangeText={(t: string) => setReference(idx, { mobile: sanitizeDigits(t) })} keyboardType="phone-pad" maxLength={15} />
               <UploadRow
-                label="Aadhaar * (PDF)"
+                label="Aadhaar (PDF)"
                 url={form.references[idx].aadhaarUrl}
                 kind="reference-aadhaar"
                 uploadKey={`ref-${idx}`}
@@ -947,7 +897,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
 
         <PageSection title="User Type">
           <WebSelect
-            label="User Type *"
+            label="User Type"
             value={form.role}
             onValueChange={(role) => {
               if (!role) return;
@@ -994,14 +944,14 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           {!usesZones ? null : singleZone ? (
             <>
               <WebSelect
-                label="BDE Zone *"
+                label="BDE Zone"
                 value={form.zone}
                 onValueChange={(zone) => setForm((f) => ({ ...f, zone, zones: zone ? [zone] : [], cluster: '' }))}
                 placeholder="Select Zone"
                 items={zones.map((zone) => ({ label: zone, value: zone }))}
               />
               <WebSelect
-                label="Cluster *"
+                label="Cluster"
                 value={form.cluster}
                 onValueChange={(cluster) => setForm((f) => ({ ...f, cluster }))}
                 placeholder={!form.zone ? 'Select zone first' : clustersForZone.length === 0 ? 'No clusters linked to this zone' : 'Select Employee Cluster'}
@@ -1011,7 +961,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
             </>
           ) : (
             <View style={styles.fieldContainer}>
-              <WebLabel>{form.role === 'Executive Manager' ? 'Zones (optional)' : 'Zones *'}</WebLabel>
+              <WebLabel>Zones</WebLabel>
               <View style={styles.listBox}>
                 {zones.length === 0 ? <Text style={styles.helper}>No zones configured.</Text> : null}
                 {zones.map((z) => (
@@ -1032,12 +982,12 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           )}
 
           {form.role === 'Office Team' ? (
-            <FormField label="Designation *" value={form.designation} onChangeText={(t: string) => setForm((f) => ({ ...f, designation: t }))} placeholder="Enter designation" />
+            <FormField label="Designation" value={form.designation} onChangeText={(t: string) => setForm((f) => ({ ...f, designation: t }))} placeholder="Enter designation" />
           ) : null}
 
           {form.role === 'Manager' ? (
             <WebSelect
-              label="Product *"
+              label="Product"
               value={productId}
               onValueChange={setProductId}
               placeholder="Select product"
@@ -1048,7 +998,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           {form.role === 'Trainer' ? (
             <>
               <View style={styles.fieldContainer}>
-                <WebLabel>Trainer products *</WebLabel>
+                <WebLabel>Trainer products</WebLabel>
                 <View style={styles.listBox}>
                   {products.map((p) => (
                     <Check
@@ -1061,7 +1011,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
                 </View>
               </View>
               <WebSelect
-                label="Product Head *"
+                label="Product Head"
                 value={form.verticalManagerId}
                 onValueChange={(v) => setForm((f) => ({ ...f, verticalManagerId: v }))}
                 placeholder={eligibleProductHeads.length ? 'Select Product Head' : 'No Product Head owns all selected products'}
@@ -1077,10 +1027,10 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           />
         </PageSection>
 
-        <PageSection title="Onboarding Checklist *" description="Select at least two items. Product Training can be ticked after every product is ticked.">
+        <PageSection title="Onboarding Checklist" description="Optional. Tick the items that apply.">
           <View style={styles.listBox}>
             {ONBOARDING_ITEMS.map((item) => {
-              const locked = item === 'Product Training' && productsLeft.length > 0 && !form.onboardingChecklist.includes(item);
+              const locked = false;
               return (
                 <View key={item}>
                   <Check
@@ -1114,7 +1064,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
                         style={styles.input}
                         value={form.onboardingOtherNote}
                         onChangeText={(t: string) => setForm((f) => ({ ...f, onboardingOtherNote: t }))}
-                        placeholder="What is it? (required)"
+                        placeholder="What is it?"
                       />
                     </View>
                   ) : null}
@@ -1125,7 +1075,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         </PageSection>
 
         <PageSection title="Salary">
-          <FormField label="CTC (₹ per year) *" value={form.yearlySalary} onChangeText={(t: string) => setForm((f) => ({ ...f, yearlySalary: t.replace(/[^\d.]/g, '') }))} placeholder="e.g. 300000" keyboardType="decimal-pad" />
+          <FormField label="CTC (₹ per year)" value={form.yearlySalary} onChangeText={(t: string) => setForm((f) => ({ ...f, yearlySalary: t.replace(/[^\d.]/g, '') }))} placeholder="e.g. 300000" keyboardType="decimal-pad" />
           {Number(form.yearlySalary) > 0 ? (
             <Text style={styles.lookupText}>₹{Math.round(Number(form.yearlySalary) / 12).toLocaleString('en-IN')} per month</Text>
           ) : null}

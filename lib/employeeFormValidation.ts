@@ -40,11 +40,11 @@ export function validateEmployeeLastName(value: string): FieldValidation {
   return { ok: true, value: trimmed }
 }
 
-/** Emp ID / Code: required; letters, numbers, underscore, hyphen; no spaces. */
+/** Emp ID / Code: optional; if filled, letters, numbers, underscore, hyphen; no spaces. */
 export function validateEmployeeCode(value: string): FieldValidation {
   const trimmed = String(value || '').trim()
   if (!trimmed) {
-    return { ok: false, message: 'Emp ID / Code is required.' }
+    return { ok: true, value: '' }
   }
   if (/\s/.test(trimmed) || !EMPLOYEE_CODE_REGEX.test(trimmed)) {
     return {
