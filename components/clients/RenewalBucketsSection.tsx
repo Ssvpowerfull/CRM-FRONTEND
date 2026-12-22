@@ -5,11 +5,14 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { apiRequest } from '@/lib/api'
 import { toast } from 'sonner'
+import { getCurrentUser } from '@/lib/auth'
+import { isSuperAdmin } from '@/lib/permissions'
 
 export type RenewalBucketRow = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   contact_person?: string
   contact_mobile?: string
   zone?: string
@@ -79,6 +82,7 @@ export function RenewalBucketsSection({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [startingId, setStartingId] = useState('')
+  const superAdmin = isSuperAdmin(getCurrentUser() as any)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -182,7 +186,7 @@ export function RenewalBucketsSection({
                   </span>
                 </div>
                 <div className="text-xs text-neutral-600 truncate">
-                  {row.school_code || '—'} · {row.zone || row.city || '—'}
+                  {superAdmin ? `Old: ${row.old_school_code || '—'} · New: ${row.school_code || '—'}` : row.school_code || '—'} · {row.zone || row.city || '—'}
                   {row.hasOpenRenewalLead ? ' · open lead' : ''}
                 </div>
               </div>

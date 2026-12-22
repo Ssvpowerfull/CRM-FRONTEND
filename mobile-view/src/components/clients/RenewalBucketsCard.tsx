@@ -7,11 +7,13 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { apiService } from '../../services/api';
 import { colors } from '../../theme/colors';
 import { WebButton } from '../../ui/WebPrimitives';
+import { useAuth } from '../../context/AuthContext';
 
 export type RenewalBucketRow = {
   _id: string;
   school_name?: string;
   school_code?: string;
+  old_school_code?: string;
   contact_person?: string;
   contact_mobile?: string;
   zone?: string;
@@ -56,6 +58,8 @@ export function RenewalBucketsCard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [startingId, setStartingId] = useState('');
+  const { user } = useAuth();
+  const superAdmin = user?.role === 'Super Admin' || user?.isSuperAdmin === true;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -144,7 +148,7 @@ export function RenewalBucketsCard({
                 <Text style={styles.meta} numberOfLines={1}>
                   {row.statusTag || SECTIONS.find((s) => s.key === active)?.title}
                   {' · '}
-                  {row.school_code || '—'}
+                  {superAdmin ? `Old: ${row.old_school_code || '—'} · New: ${row.school_code || '—'}` : row.school_code || '—'}
                   {' · '}
                   {row.zone || row.city || '—'}
                   {row.hasOpenRenewalLead ? ' · open lead' : ''}

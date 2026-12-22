@@ -3,6 +3,10 @@ import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } 
 import { apiService } from '../services/api';
 import { colors } from '../theme/colors';
 import SchoolLocation from './SchoolLocation';
+import { useAuth } from '../context/AuthContext';
+import { WebInput } from '../ui/WebPrimitives';
+import { showAlert } from '../utils/showAlert';
+import { sanitizePhoneDigits } from '../utils/phone';
 
 export type Overview = {
   lead: Record<string, any>;
@@ -35,31 +39,63 @@ export default function SchoolOverview({
   data?: Overview | null;
 }) {
   const show = (key: OverviewSection) => !only || only === key;
+  const { user } = useAuth();
+  const superAdmin = user?.role === 'Super Admin' || user?.isSuperAdmin === true;
   const [loaded, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
+  const [oldCodeDraft, setOldCodeDraft] = useState('');
+  const [codeDraft, setCodeDraft] = useState('');
+  const [mobileDraft, setMobileDraft] = useState('');
+  const [savingCode, setSavingCode] = useState(false);
+  const [savedSchool, setSavedSchool] = useState<{ school_code: string; old_school_code: string; contact_mobile: string } | null>(null);
   const data = given || loaded;
+
+  const fillDrafts = (lead: Record<string, any> | undefined) => {
+    setOldCodeDraft(String(lead?.old_school_code || ''));
+    setCodeDraft(String(lead?.school_code || ''));
+    setMobileDraft(String(lead?.contact_mobile || ''));
+  };
 
   useEffect(() => {
     if (given) return undefined;
     let alive = true;
     apiService
       .get(`/leads/${leadId}/overview`)
-      .then((res) => alive && setData(res))
+      .then((res) => {
+        if (!alive) return;
+        setData(res);
+        fillDrafts(res?.lead);
+      })
       .catch((e: any) => alive && setError(e?.message || 'Could not load the school'));
     return () => {
       alive = false;
     };
   }, [leadId, given]);
 
+  useEffect(() => {
+    if (!given?.lead) return;
+    fillDrafts({
+      ...given.lead,
+      school_code: savedSchool?.school_code ?? given.lead.school_code,
+      old_school_code: savedSchool?.old_school_code ?? given.lead.old_school_code,
+      contact_mobile: savedSchool?.contact_mobile ?? given.lead.contact_mobile,
+    });
+  }, [given, savedSchool]);
+
   if (error) return <Text style={styles.error}>{error}</Text>;
   if (!data) return <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />;
 
-  const l = data.lead;
+  const l = {
+    ...data.lead,
+    school_code: savedSchool?.school_code ?? data.lead.school_code,
+    old_school_code: savedSchool?.old_school_code ?? data.lead.old_school_code,
+    contact_mobile: savedSchool?.contact_mobile ?? data.lead.contact_mobile,
+  };
   const details: [string, any][] = [
-    ['School code', l.school_code],
+    ...(superAdmin ? [] : ([['School code', l.school_code || '—']] as [string, any][])),
     ['School type', l.school_type],
     ['Contact person', l.contact_person],
-    ['Contact mobile', l.contact_mobile],
+    ...(superAdmin ? [] : ([['Contact mobile', l.contact_mobile]] as [string, any][])),
     ['Contact person 2', l.contact_person2],
     ['Contact mobile 2', l.contact_mobile2],
     ['Email', l.email],
@@ -101,6 +137,43 @@ export default function SchoolOverview({
             );
           })}
         <SchoolLocation schoolCode={l.school_code} schoolName={l.school_name} />
+        {superAdmin ? (
+          <View style={{ marginTop: 8, gap: 6 }}>
+            <Text style={styles.key}>Old school code</Text>
+            <WebInput value={oldCodeDraft} onChangeText={setOldCodeDraft} placeholder="—" autoCapitalize="characters" />
+            <Text style={styles.key}>New school code</Text>
+            <WebInput value={codeDraft} onChangeText={setCodeDraft} placeholder="Not generated" autoCapitalize="characters" />
+            <Text style={styles.key}>Mobile number</Text>
+            <WebInput value={mobileDraft} onChangeText={(text) => setMobileDraft(sanitizePhoneDigits(text))} placeholder="10 to 15 digits" keyboardType="phone-pad" />
+            <TouchableOpacity
+              disabled={savingCode || !mobileDraft.trim() || (!!l.school_code && !codeDraft.trim())}
+              onPress={async () => {
+                setSavingCode(true);
+                try {
+                  const saved = await apiService.put(`/dc-orders/${leadId}/school-code`, {
+                    old_school_code: oldCodeDraft.trim(),
+                    school_code: codeDraft.trim(),
+                    contact_mobile: mobileDraft.trim(),
+                  });
+                  const next = {
+                    school_code: String(saved?.school_code || ''),
+                    old_school_code: String(saved?.old_school_code || ''),
+                    contact_mobile: String(saved?.contact_mobile || mobileDraft.trim()),
+                  };
+                  setSavedSchool(next);
+                  fillDrafts(next);
+                  setData((current) => (current ? { ...current, lead: { ...current.lead, ...next } } : current));
+                } catch (e: any) {
+                  showAlert('School', e?.message || 'Could not save the school');
+                } finally {
+                  setSavingCode(false);
+                }
+              }}
+            >
+              <Text style={styles.action}>{savingCode ? 'Saving…' : 'Save'}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         {onEdit ? (
           <TouchableOpacity onPress={onEdit}>
             <Text style={styles.action}>Edit / Follow up ›</Text>

@@ -173,8 +173,10 @@ function leadPriorityFromProducts(products: unknown): string {
 export default function LeadEditScreen({ navigation, route }: any) {
   const { id } = route.params;
   const { user } = useAuth();
-  const isSuperAdmin = user?.role === 'Super Admin';
+  const isSuperAdmin = user?.role === 'Super Admin' || user?.isSuperAdmin === true;
   const [bdeOptions, setBdeOptions] = useState<Array<{ _id: string; name: string }>>([]);
+  const [oldSchoolCode, setOldSchoolCode] = useState('');
+  const [schoolCode, setSchoolCode] = useState('');
   /** Web loads /leads/:id first, then /dc-orders/:id, and saves back to the same record. */
   const [recordSource, setRecordSource] = useState<'leads' | 'dc-orders'>('dc-orders');
   const [form, setForm] = useState({
@@ -329,6 +331,8 @@ export default function LeadEditScreen({ navigation, route }: any) {
         const linked = await softGet(`/dc-orders/${schoolIdRaw}`);
         if (linked) school = { ...(school || {}), ...linked };
       }
+      setOldSchoolCode(String(record.old_school_code || lead.old_school_code || school?.old_school_code || ''));
+      setSchoolCode(String(record.school_code || lead.school_code || school?.school_code || ''));
 
       const followRaw =
         lead.follow_up_date ||
@@ -534,6 +538,13 @@ export default function LeadEditScreen({ navigation, route }: any) {
 
       const updatePath = recordSource === 'leads' ? `/leads/${id}` : `/dc-orders/${id}`;
       await apiService.put(updatePath, payload);
+      if (isSuperAdmin) {
+        await apiService.put(`/dc-orders/${id}/school-code`, {
+          old_school_code: oldSchoolCode.trim(),
+          school_code: schoolCode.trim(),
+          contact_mobile: form.contact_mobile,
+        });
+      }
 
       setSuccessMessage('Lead details updated successfully.');
     } catch (error: any) {
@@ -585,6 +596,22 @@ export default function LeadEditScreen({ navigation, route }: any) {
           value={form.school_name}
           onChangeText={(text) => setForm((f) => ({ ...f, school_name: text }))}
         />
+        {isSuperAdmin ? (
+          <>
+            <FormField
+              label="Old school code"
+              value={oldSchoolCode}
+              onChangeText={setOldSchoolCode}
+              placeholder="—"
+            />
+            <FormField
+              label="New school code"
+              value={schoolCode}
+              onChangeText={setSchoolCode}
+              placeholder="Not generated"
+            />
+          </>
+        ) : null}
         <WebSelect
           label="School Type"
           value={form.school_type}

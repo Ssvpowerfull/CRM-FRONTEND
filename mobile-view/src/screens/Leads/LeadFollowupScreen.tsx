@@ -419,6 +419,7 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
           return {
             ...lead,
             school_code: schoolCode,
+            old_school_code: lead.old_school_code || lead.school_id?.old_school_code || '',
             assignedToId: assignee.id,
             assignedToName: assignee.name,
           };
@@ -432,6 +433,7 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
             _id: order._id,
             school_name: order.school_name,
             school_code: order.school_code,
+            old_school_code: order.old_school_code,
             contact_person: order.contact_person,
             contact_mobile: order.contact_mobile,
             zone: order.zone,
@@ -870,7 +872,10 @@ export default function LeadFollowupScreen({ navigation, route }: any) {
             <Card key={lead._id} style={lead.isChain ? styles.cardChain : undefined}>
               <CardTitle
                 title={lead.school_name || 'Unnamed School'}
-                subtitle={[lead.school_code, town].filter(Boolean).join(' · ') || undefined}
+                subtitle={(user?.role === 'Super Admin' || user?.isSuperAdmin
+                  ? [`Old: ${lead.old_school_code || '—'}`, `New: ${lead.school_code || '—'}`, town]
+                  : [lead.school_code, town]
+                ).filter(Boolean).join(' · ') || undefined}
                 badge={priority}
                 tone={priorityTone(priority)}
               />

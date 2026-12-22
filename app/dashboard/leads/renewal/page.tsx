@@ -36,6 +36,7 @@ type DcOrderSearchRow = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   dc_code?: string
   contact_person?: string
   contact_mobile?: string
@@ -61,6 +62,7 @@ type Lead = {
   lead_type?: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   contact_person?: string
   contact_mobile?: string
   zone?: string
@@ -383,6 +385,13 @@ export default function RenewalLeadsPage() {
   const schoolDisplayCode = (row: DcOrderSearchRow | null) => {
     if (!row) return '-'
     return (row.school_code || row.dc_code || '').trim() || '-'
+  }
+  const superAdmin = currentUser?.role === 'Super Admin' || Boolean((currentUser as { isSuperAdmin?: boolean } | null)?.isSuperAdmin)
+  const oldSchoolCode = (row: { old_school_code?: string; school_id?: string | { old_school_code?: string } } | null) => {
+    if (!row) return ''
+    if (row.old_school_code) return row.old_school_code
+    if (row.school_id && typeof row.school_id === 'object') return row.school_id.old_school_code || ''
+    return ''
   }
 
   const addRenewProduct = () => {
@@ -802,7 +811,7 @@ export default function RenewalLeadsPage() {
                     >
                       <div className="font-medium text-neutral-900">{r.school_name}</div>
                       <div className="text-xs text-neutral-600">
-                        Code: {schoolDisplayCode(r)} · {r.zone || '—'} · {r.contact_mobile || '—'}
+                        {superAdmin ? `Old: ${r.old_school_code || '—'} · New: ${schoolDisplayCode(r)}` : `Code: ${schoolDisplayCode(r)}`} · {r.zone || '—'} · {r.contact_mobile || '—'}
                       </div>
                     </button>
                   ))}
@@ -824,7 +833,9 @@ export default function RenewalLeadsPage() {
                 </div>
                 <div>
                   <span className="text-neutral-500">Code:</span>{' '}
-                  <span className="font-mono text-blue-700">{schoolDisplayCode(selectedSchool)}</span>
+                  <span className="font-mono text-blue-700">
+                    {superAdmin ? `Old ${selectedSchool.old_school_code || '—'} · New ${schoolDisplayCode(selectedSchool)}` : schoolDisplayCode(selectedSchool)}
+                  </span>
                 </div>
                 <div>
                   <span className="text-neutral-500">Zone:</span> {displayField(selectedSchool.zone)}
@@ -1119,7 +1130,9 @@ export default function RenewalLeadsPage() {
                         <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">
                           Renewal
                         </span>
-                        <span className="text-xs text-neutral-500 font-mono">Code: {leadSchoolCode(lead)}</span>
+                        <span className="text-xs text-neutral-500 font-mono">
+                          {superAdmin ? `Old: ${oldSchoolCode(lead) || '—'} · New: ${leadSchoolCode(lead)}` : `Code: ${leadSchoolCode(lead)}`}
+                        </span>
                       </div>
                       {lead.location && (
                         <div className="flex items-center gap-1 text-sm text-neutral-600">

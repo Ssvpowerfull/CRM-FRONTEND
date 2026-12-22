@@ -3,6 +3,10 @@
 import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiRequest } from '@/lib/api'
+import { getCurrentUser } from '@/lib/auth'
+import { isSuperAdmin } from '@/lib/permissions'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
 type Overview = {
   lead: Record<string, any>
@@ -20,14 +24,46 @@ const money = (n?: number) => `₹${Number(n || 0).toLocaleString('en-IN')}`
 
 /** Everything about one school: details, deals, DCs, payments, visits, returns, trainings and services.
  *  leadId may also be a client's deal or DC id (My Clients). */
-export default function SchoolOverview({ leadId }: { leadId: string }) {
+export default function SchoolOverview({
+  leadId,
+  onSchoolCodeSaved,
+  onSchoolSaved,
+}: {
+  leadId: string
+  onSchoolCodeSaved?: (code: string) => void
+  onSchoolSaved?: (saved: { school_code: string; old_school_code: string; contact_mobile: string }) => void
+}) {
   const [data, setData] = useState<Overview | null>(null)
   const [error, setError] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const [oldCodeDraft, setOldCodeDraft] = useState('')
+  const [codeDraft, setCodeDraft] = useState('')
+  const [mobileDraft, setMobileDraft] = useState('')
+  const [savingCode, setSavingCode] = useState(false)
+  const superAdmin = isSuperAdmin(getCurrentUser() as any)
+
+  const fillDrafts = (lead: Record<string, any> | undefined) => {
+    setOldCodeDraft(String(lead?.old_school_code || ''))
+    setCodeDraft(String(lead?.school_code || ''))
+    setMobileDraft(String(lead?.contact_mobile || ''))
+  }
+
+  const load = () =>
+    apiRequest<Overview>(`/leads/${leadId}/overview`)
+      .then((res) => {
+        setData(res)
+        fillDrafts(res.lead)
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the school'))
 
   useEffect(() => {
     let alive = true
     apiRequest<Overview>(`/leads/${leadId}/overview`)
-      .then((res) => alive && setData(res))
+      .then((res) => {
+        if (!alive) return
+        setData(res)
+        fillDrafts(res.lead)
+      })
       .catch((e) => alive && setError(e instanceof Error ? e.message : 'Could not load the school'))
     return () => {
       alive = false
@@ -39,10 +75,10 @@ export default function SchoolOverview({ leadId }: { leadId: string }) {
 
   const l = data.lead
   const details: [string, unknown][] = [
-    ['School code', l.school_code],
+    ...(superAdmin ? [] : [['School code', l.school_code || '—'] as [string, unknown]]),
     ['School type', l.school_type],
     ['Contact person', l.contact_person],
-    ['Contact mobile', l.contact_mobile],
+    ...(superAdmin ? [] : [['Contact mobile', l.contact_mobile] as [string, unknown]]),
     ['Contact person 2', l.contact_person2],
     ['Contact mobile 2', l.contact_mobile2],
     ['Email', l.email],
@@ -73,6 +109,56 @@ export default function SchoolOverview({ leadId }: { leadId: string }) {
               </Fragment>
             ))}
         </dl>
+        {superAdmin ? (
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="text-sm text-neutral-600">
+              Old school code
+              <Input className="mt-1 w-44 bg-white" value={oldCodeDraft} onChange={(e) => setOldCodeDraft(e.target.value)} placeholder="—" />
+            </label>
+            <label className="text-sm text-neutral-600">
+              New school code
+              <Input className="mt-1 w-44 bg-white" value={codeDraft} onChange={(e) => setCodeDraft(e.target.value)} placeholder="Not generated" />
+            </label>
+            <label className="text-sm text-neutral-600">
+              Mobile number
+              <Input className="mt-1 w-44 bg-white" value={mobileDraft} onChange={(e) => setMobileDraft(e.target.value.replace(/\D/g, '').slice(0, 15))} placeholder="10 to 15 digits" inputMode="numeric" />
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              disabled={savingCode || !mobileDraft.trim() || (!!l.school_code && !codeDraft.trim())}
+              onClick={async () => {
+                setSavingCode(true)
+                try {
+                  const saved = await apiRequest<{ school_code?: string; old_school_code?: string; contact_mobile?: string }>(`/dc-orders/${leadId}/school-code`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                      old_school_code: oldCodeDraft.trim(),
+                      school_code: codeDraft.trim(),
+                      contact_mobile: mobileDraft.trim(),
+                    }),
+                  })
+                  setSaveError('')
+                  await load()
+                  const next = {
+                    school_code: saved.school_code || '',
+                    old_school_code: saved.old_school_code || '',
+                    contact_mobile: saved.contact_mobile || mobileDraft.trim(),
+                  }
+                  onSchoolSaved?.(next)
+                  if (next.school_code) onSchoolCodeSaved?.(next.school_code)
+                } catch (e) {
+                  setSaveError(e instanceof Error ? e.message : 'Could not save the school')
+                } finally {
+                  setSavingCode(false)
+                }
+              }}
+            >
+              {savingCode ? 'Saving…' : 'Save'}
+            </Button>
+            {saveError ? <p className="w-full text-sm text-red-600">{saveError}</p> : null}
+          </div>
+        ) : null}
         <Link className="mt-2 inline-block text-sky-700 underline" href="/dashboard/leads/followup">
           Edit / follow up
         </Link>

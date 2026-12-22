@@ -41,6 +41,7 @@ type Lead = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   contact_person?: string
   contact_mobile?: string
   zone?: string
@@ -412,6 +413,7 @@ function FollowupLeadsPageInner() {
         return {
           ...lead,
           school_code: schoolCode,
+          old_school_code: lead.old_school_code || (lead.school_id && typeof lead.school_id === 'object' ? lead.school_id.old_school_code : '') || '',
           assignedToId: assignee.id,
           assignedToName: assignee.name,
         }
@@ -426,6 +428,7 @@ function FollowupLeadsPageInner() {
           _id: order._id,
           school_name: order.school_name,
           school_code: order.school_code,
+          old_school_code: order.old_school_code,
           contact_person: order.contact_person,
           contact_mobile: order.contact_mobile,
           zone: order.zone,
@@ -1013,9 +1016,14 @@ function FollowupLeadsPageInner() {
                         <h3 className="text-lg font-bold text-orange-600">
                           {lead.school_name || 'Unnamed School'}
                         </h3>
-                        {lead.school_code && (
+                        {currentUser?.role === 'Super Admin' || currentUser?.isSuperAdmin ? (
+                          <span className="rounded bg-neutral-100 px-2 py-0.5 font-mono text-xs font-semibold text-neutral-700">
+                            Old: {lead.old_school_code || '—'}
+                          </span>
+                        ) : null}
+                        {(lead.school_code || currentUser?.role === 'Super Admin' || currentUser?.isSuperAdmin) && (
                           <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-700">
-                            {lead.school_code}
+                            {currentUser?.role === 'Super Admin' || currentUser?.isSuperAdmin ? `New: ${lead.school_code || '—'}` : lead.school_code}
                           </span>
                         )}
                         {/* Town / area next to the code, so schools with similar names are easy to tell apart. */}

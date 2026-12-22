@@ -127,6 +127,7 @@ type DcOrder = {
   dc_code?: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   school_type?: string
   contact_person?: string
   contact_mobile?: string
@@ -1514,7 +1515,8 @@ export default function ClosedSalesPage() {
                 <th className="py-3 px-4 text-left font-semibold text-sm">School Type</th>
                 <th className="py-3 px-4 text-left font-semibold text-sm">Zone</th>
                 <th className="py-3 px-4 text-left font-semibold text-sm">Town</th>
-                <th className="py-3 px-4 text-left font-semibold text-sm">School Code</th>
+                {isSuperAdmin ? <th className="py-3 px-4 text-left font-semibold text-sm">Old school code</th> : null}
+                <th className="py-3 px-4 text-left font-semibold text-sm">{isSuperAdmin ? 'New school code' : 'School Code'}</th>
                 <th className="py-3 px-4 text-left font-semibold text-sm">School Name</th>
                 <th className="py-3 px-4 text-left font-semibold text-sm">BDE</th>
                 <th className="py-3 px-4 text-left font-semibold text-sm">Mobile</th>
@@ -1533,7 +1535,8 @@ export default function ClosedSalesPage() {
                   <td className="py-3 px-4 text-slate-700">{d.school_type || '-'}</td>
                   <td className="py-3 px-4 text-slate-700">{d.zone || '-'}</td>
                   <td className="py-3 px-4 text-slate-700">{d.location || d.address?.split(',')[0] || '-'}</td>
-                  <td className="py-3 px-4 text-slate-700 font-medium text-blue-700">{d.school_code || '-'}</td>
+                  {isSuperAdmin ? <td className="py-3 px-4 text-slate-700">{d.old_school_code || '—'}</td> : null}
+                  <td className="py-3 px-4 text-slate-700 font-medium text-blue-700">{d.school_code || '—'}</td>
                   <td className="py-3 px-4 text-slate-700 font-medium">{d.school_name || '-'}</td>
                   <td className="py-3 px-4 text-slate-700">{d.assigned_to?.name || '-'}</td>
                   <td className="py-3 px-4 text-slate-700">{d.contact_mobile || '-'}</td>

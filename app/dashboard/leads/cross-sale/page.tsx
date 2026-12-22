@@ -7,11 +7,14 @@ import { Button } from '@/components/ui/button'
 import { apiRequest } from '@/lib/api'
 import Link from 'next/link'
 import { toast } from 'sonner'
+import { getCurrentUser } from '@/lib/auth'
+import { isSuperAdmin } from '@/lib/permissions'
 
 type Lead = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   contact_person?: string
   contact_mobile?: string
   zone?: string
@@ -22,6 +25,7 @@ type Lead = {
 }
 
 export default function CrossSaleLeadsPage() {
+  const superAdmin = isSuperAdmin(getCurrentUser() as any)
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -86,7 +90,8 @@ export default function CrossSaleLeadsPage() {
               <thead className="bg-neutral-100">
                 <tr>
                   <th className="px-3 py-2 text-left">School</th>
-                  <th className="px-3 py-2 text-left">Code</th>
+                  {superAdmin ? <th className="px-3 py-2 text-left">Old school code</th> : null}
+                  <th className="px-3 py-2 text-left">{superAdmin ? 'New school code' : 'Code'}</th>
                   <th className="px-3 py-2 text-left">Contact</th>
                   <th className="px-3 py-2 text-left">Zone</th>
                   <th className="px-3 py-2 text-left">Status</th>
@@ -98,7 +103,8 @@ export default function CrossSaleLeadsPage() {
                 {filtered.map((l) => (
                   <tr key={l._id} className="border-t">
                     <td className="px-3 py-2 font-medium">{l.school_name || '-'}</td>
-                    <td className="px-3 py-2">{l.school_code || '-'}</td>
+                    {superAdmin ? <td className="px-3 py-2">{l.old_school_code || '—'}</td> : null}
+                    <td className="px-3 py-2">{l.school_code || '—'}</td>
                     <td className="px-3 py-2">
                       {l.contact_person || '-'}
                       {l.contact_mobile ? (

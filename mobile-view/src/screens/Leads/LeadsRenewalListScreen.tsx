@@ -36,6 +36,7 @@ type DcOrderRow = {
   _id: string;
   school_name?: string;
   school_code?: string;
+  old_school_code?: string;
   dc_code?: string;
   contact_person?: string;
   contact_mobile?: string;
@@ -57,6 +58,7 @@ type Lead = {
   _id: string;
   school_name?: string;
   school_code?: string;
+  old_school_code?: string;
   contact_person?: string;
   contact_mobile?: string;
   zone?: string;
@@ -623,7 +625,7 @@ export default function LeadsRenewalListScreen() {
           >
             <Text style={styles.searchName}>{r.school_name}</Text>
             <Text style={styles.hint}>
-              Code: {schoolDisplayCode(r)} · {r.zone || '—'} · {r.contact_mobile || '—'}
+              {user?.role === 'Super Admin' || user?.isSuperAdmin ? `Old: ${r.old_school_code || '—'} · New: ${schoolDisplayCode(r)}` : `Code: ${schoolDisplayCode(r)}`} · {r.zone || '—'} · {r.contact_mobile || '—'}
             </Text>
           </TouchableOpacity>
         ))}
@@ -670,7 +672,9 @@ export default function LeadsRenewalListScreen() {
           <Card key={lead._id}>
             <CardTitle
               title={lead.school_name || '—'}
-              subtitle={`Code: ${leadSchoolCode(lead)}`}
+              subtitle={user?.role === 'Super Admin' || user?.isSuperAdmin
+                ? `Old: ${lead.old_school_code || (typeof lead.school_id === 'object' ? lead.school_id?.old_school_code : '') || '—'} · New: ${leadSchoolCode(lead)}`
+                : `Code: ${leadSchoolCode(lead)}`}
               badge="Renewal"
               tone="success"
             />

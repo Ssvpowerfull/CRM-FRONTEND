@@ -128,6 +128,8 @@ type Lead = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
+  school_id?: string | { old_school_code?: string; school_code?: string }
   school_type?: string
   contact_person?: string
   contact_mobile?: string
@@ -191,7 +193,10 @@ export default function EditLeadPage() {
   const leadId = params.id as string
   const currentUser = getCurrentUser()
   const { productNames: availableProducts, loading: productsLoading } = useProducts()
-  const isSuperAdmin = currentUser?.role === 'Super Admin'
+  const isSuperAdmin = currentUser?.role === 'Super Admin' || currentUser?.isSuperAdmin === true
+  const [schoolCodeDraft, setSchoolCodeDraft] = useState('')
+  const [oldSchoolCodeDraft, setOldSchoolCodeDraft] = useState('')
+  const [savingSchoolCode, setSavingSchoolCode] = useState(false)
   const [bdeOptions, setBdeOptions] = useState<Array<{ _id: string; name: string }>>([])
   const [clustersForZone, setClustersForZone] = useState<string[]>([])
 
@@ -313,7 +318,11 @@ export default function EditLeadPage() {
       
       if (lead) {
         setRecordSource(source)
-        setLoadedLead(lead)
+        const linkedOld = lead.school_id && typeof lead.school_id === 'object' ? lead.school_id.old_school_code : ''
+        const linkedCode = lead.school_id && typeof lead.school_id === 'object' ? lead.school_id.school_code : ''
+        setLoadedLead({ ...lead, old_school_code: lead.old_school_code || linkedOld || '', school_code: lead.school_code || linkedCode || '' })
+        setSchoolCodeDraft(String(lead.school_code || linkedCode || ''))
+        setOldSchoolCodeDraft(String(lead.old_school_code || linkedOld || ''))
         
         setForm({
           school_name: lead.school_name || '',
@@ -659,6 +668,16 @@ export default function EditLeadPage() {
         method: 'PUT',
         body: JSON.stringify(payload),
       })
+      if (isSuperAdmin) {
+        await apiRequest(`/dc-orders/${leadId}/school-code`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            old_school_code: oldSchoolCodeDraft.trim(),
+            school_code: schoolCodeDraft.trim(),
+            contact_mobile: form.contact_mobile,
+          }),
+        })
+      }
       
       toast.success('Lead details updated successfully!')
       router.push('/dashboard/leads/followup')
@@ -706,9 +725,54 @@ export default function EditLeadPage() {
             <Label>School name *</Label>
             <Input className="bg-white text-neutral-900" name="school_name" value={form.school_name} onChange={onChange} required />
           </div>
+          {isSuperAdmin ? (
+            <div>
+              <Label>Old school code</Label>
+              <Input className="bg-white" value={oldSchoolCodeDraft} onChange={(e) => setOldSchoolCodeDraft(e.target.value)} placeholder="—" />
+            </div>
+          ) : null}
           <div>
-            <Label>School code</Label>
-            <Input className="bg-neutral-100" value={loadedLead?.school_code || 'Auto-generated'} readOnly />
+            <Label>{isSuperAdmin ? 'New school code' : 'School code'}</Label>
+            {isSuperAdmin ? (
+              <div className="flex gap-2">
+                <Input className="bg-white" value={schoolCodeDraft} onChange={(e) => setSchoolCodeDraft(e.target.value)} placeholder="Not generated" />
+                <Button
+                  type="button"
+                  disabled={savingSchoolCode || !form.contact_mobile.trim() || (!!loadedLead?.school_code && !schoolCodeDraft.trim())}
+                  onClick={async () => {
+                    setSavingSchoolCode(true)
+                    try {
+                      const saved = await apiRequest<{ school_code?: string; old_school_code?: string; contact_mobile?: string }>(`/dc-orders/${leadId}/school-code`, {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                          old_school_code: oldSchoolCodeDraft.trim(),
+                          school_code: schoolCodeDraft.trim(),
+                          contact_mobile: form.contact_mobile,
+                        }),
+                      })
+                      setLoadedLead((current) => (current ? {
+                        ...current,
+                        school_code: saved.school_code || '',
+                        old_school_code: saved.old_school_code || '',
+                        contact_mobile: saved.contact_mobile || form.contact_mobile,
+                      } : current))
+                      setSchoolCodeDraft(saved.school_code || '')
+                      setOldSchoolCodeDraft(saved.old_school_code || '')
+                      if (saved.contact_mobile) setForm((current) => ({ ...current, contact_mobile: saved.contact_mobile || current.contact_mobile }))
+                      toast.success('School code and mobile saved for this school')
+                    } catch (err: any) {
+                      toast.error(err?.message || 'Could not save the school')
+                    } finally {
+                      setSavingSchoolCode(false)
+                    }
+                  }}
+                >
+                  {savingSchoolCode ? 'Saving…' : 'Save'}
+                </Button>
+              </div>
+            ) : (
+              <Input className="bg-neutral-100" value={loadedLead?.school_code || ''} readOnly />
+            )}
           </div>
           <div>
             <Label>School Type</Label>

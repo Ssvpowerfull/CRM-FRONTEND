@@ -28,6 +28,7 @@ type School = {
   _id: string;
   school_name?: string;
   school_code?: string;
+  old_school_code?: string;
   contact_person?: string;
   contact_mobile?: string;
   zone?: string;
@@ -150,6 +151,7 @@ export default function MySchoolsScreen() {
   const { user } = useAuth();
   const role = String(user?.role || '');
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true;
+  const superAdmin = role === 'Super Admin' || user?.isSuperAdmin === true;
   const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager';
   const [schools, setSchools] = useState<School[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,7 +197,7 @@ export default function MySchoolsScreen() {
   const visible = scoped.filter((s) => {
     if (filter !== 'All' && s.statusTag !== filter) return false;
     if (!words.length) return true;
-    const hay = [s.school_name, s.school_code, s.contact_person, s.contact_mobile, s.zone, s.area, s.city, s.location, s.statusTag, s.assignedName, s.zonalManagerName]
+    const hay = [s.school_name, s.school_code, s.old_school_code, s.contact_person, s.contact_mobile, s.zone, s.area, s.city, s.location, s.statusTag, s.assignedName, s.zonalManagerName]
       .filter(Boolean)
       .join(' ')
       .toLowerCase();
@@ -265,7 +267,10 @@ export default function MySchoolsScreen() {
             <Card key={s._id} onPress={() => setOpenId(open ? null : s._id)} style={unassigned ? styles.unassignedCard : undefined}>
               <CardTitle
                 title={s.school_name || 'Unnamed School'}
-                subtitle={[s.school_code, s.year].filter(Boolean).join(' · ') || undefined}
+                subtitle={(superAdmin
+                  ? [`Old: ${s.old_school_code || '—'}`, `New: ${s.school_code || '—'}`, s.year]
+                  : [s.school_code, s.year]
+                ).filter(Boolean).join(' · ') || undefined}
                 badge={unassigned ? 'Unassigned' : s.statusTag}
                 tone={unassigned ? 'purple' : TAG_TONE[s.statusTag] || 'neutral'}
                 titleColor={unassigned ? '#7E22CE' : undefined}

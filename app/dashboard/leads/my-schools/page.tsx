@@ -23,6 +23,7 @@ type School = {
   _id: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   contact_person?: string
   contact_mobile?: string
   zone?: string
@@ -160,6 +161,7 @@ export default function MySchoolsPage() {
   const { user } = usePermissions()
   const role = String(user?.role || '')
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true
+  const superAdmin = role === 'Super Admin' || user?.isSuperAdmin === true
   const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager'
   const [filter, setFilter] = useState<'All' | Tag>('All')
   const [schools, setSchools] = useState<School[]>([])
@@ -210,7 +212,7 @@ export default function MySchoolsPage() {
       scoped.filter(
         (s) =>
           (filter === 'All' || s.statusTag === filter) &&
-          (!q || [s.school_name, s.school_code, s.area, s.city, s.contact_person, assignedLabel(s), s.zonalManagerName].some((v) => String(v || '').toLowerCase().includes(q)))
+          (!q || [s.school_name, s.school_code, s.old_school_code, s.area, s.city, s.contact_person, assignedLabel(s), s.zonalManagerName].some((v) => String(v || '').toLowerCase().includes(q)))
       ),
     [scoped, q, filter]
   )
@@ -274,7 +276,8 @@ export default function MySchoolsPage() {
           <thead className="bg-neutral-50 text-left text-neutral-600">
             <tr>
               <th className="py-2 px-3">School</th>
-              <th className="py-2 px-3">Code</th>
+              {superAdmin ? <th className="py-2 px-3">Old school code</th> : null}
+              <th className="py-2 px-3">{superAdmin ? 'New school code' : 'Code'}</th>
               {seesTeam ? <th className="py-2 px-3">Zonal Manager</th> : null}
               {seesTeam ? <th className="py-2 px-3">Assigned to</th> : null}
               <th className="py-2 px-3">Contact</th>
@@ -286,11 +289,11 @@ export default function MySchoolsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={seesTeam ? 8 : 6} className="py-6 text-center text-neutral-500">Loading…</td>
+                <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="py-6 text-center text-neutral-500">Loading…</td>
               </tr>
             ) : shown.length === 0 ? (
               <tr>
-                <td colSpan={seesTeam ? 8 : 6} className="py-6 text-center text-neutral-500">No schools found.</td>
+                <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="py-6 text-center text-neutral-500">No schools found.</td>
               </tr>
             ) : (
               shown.map((s) => {
@@ -315,6 +318,7 @@ export default function MySchoolsPage() {
                         </span>
                       ) : null}
                     </td>
+                    {superAdmin ? <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.old_school_code || '—'}</td> : null}
                     <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.school_code || '—'}</td>
                     {seesTeam ? <td className="py-2 px-3">{s.zonalManagerName || '—'}</td> : null}
                     {seesTeam ? (
@@ -348,8 +352,13 @@ export default function MySchoolsPage() {
                   </tr>
                   {openId === s._id ? (
                     <tr className={unassigned ? 'bg-purple-50/60' : 'bg-neutral-50'}>
-                      <td colSpan={seesTeam ? 8 : 6} className="p-4">
-                        <SchoolOverview leadId={s._id} />
+                      <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="p-4">
+                        <SchoolOverview
+                          leadId={s._id}
+                          onSchoolSaved={(saved) =>
+                            setSchools((rows) => rows.map((row) => (row._id === s._id ? { ...row, ...saved } : row)))
+                          }
+                        />
                       </td>
                     </tr>
                   ) : null}

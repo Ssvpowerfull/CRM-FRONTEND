@@ -55,6 +55,7 @@ type DcOrder = {
   dc_code?: string
   school_name?: string
   school_code?: string
+  old_school_code?: string
   school_type?: string
   contact_person?: string
   contact_mobile?: string
@@ -238,6 +239,7 @@ export default function ExecutiveManagerClosedSalesPage() {
         ...deal,
         school_name: deal.school_name || deal.schoolName || '',
         school_code: deal.school_code || deal.schoolCode || '',
+        old_school_code: deal.old_school_code || '',
         contact_person: deal.contact_person || deal.contactPerson || '',
         contact_mobile: deal.contact_mobile || deal.contactMobile || deal.mobile || '',
         zone: deal.zone || '',
@@ -441,7 +443,10 @@ export default function ExecutiveManagerClosedSalesPage() {
                 <TableHead className="font-semibold">School Type</TableHead>
                 <TableHead className="font-semibold">Zone</TableHead>
                 <TableHead className="font-semibold">Town</TableHead>
-                <TableHead className="font-semibold">School Code</TableHead>
+                {getCurrentUser()?.role === 'Super Admin' || (getCurrentUser() as { isSuperAdmin?: boolean } | null)?.isSuperAdmin ? (
+                  <TableHead className="font-semibold">Old school code</TableHead>
+                ) : null}
+                <TableHead className="font-semibold">{getCurrentUser()?.role === 'Super Admin' || (getCurrentUser() as { isSuperAdmin?: boolean } | null)?.isSuperAdmin ? 'New school code' : 'School Code'}</TableHead>
                 <TableHead className="font-semibold">School Name</TableHead>
                 <TableHead className="font-semibold">BDE</TableHead>
                 <TableHead className="font-semibold">Mobile</TableHead>
@@ -461,7 +466,10 @@ export default function ExecutiveManagerClosedSalesPage() {
                   <TableCell>{d.school_type || '-'}</TableCell>
                   <TableCell>{d.zone || '-'}</TableCell>
                   <TableCell>{d.location || d.address?.split(',')[0] || '-'}</TableCell>
-                  <TableCell className="font-medium text-blue-700">{d.school_code || '-'}</TableCell>
+                  {getCurrentUser()?.role === 'Super Admin' || (getCurrentUser() as { isSuperAdmin?: boolean } | null)?.isSuperAdmin ? (
+                    <TableCell className="font-medium">{d.old_school_code || '—'}</TableCell>
+                  ) : null}
+                  <TableCell className="font-medium text-blue-700">{d.school_code || '—'}</TableCell>
                   <TableCell className="font-medium">{d.school_name || '-'}</TableCell>
                   <TableCell>{d.assigned_to?.name || d.pendingEdit?.requestedBy?.name || '-'}</TableCell>
                   <TableCell>{d.contact_mobile || '-'}</TableCell>
