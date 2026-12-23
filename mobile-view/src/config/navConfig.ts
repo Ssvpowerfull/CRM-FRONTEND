@@ -368,7 +368,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         // Claims the admin tagged to this Product Manager (e.g. their Trainers').
         title: 'Expenses',
         icon: I.expenses,
-        items: [{ label: 'Pending Expenses List', screen: 'ExpensePending', icon: '⏳' }],
+        items: [{ label: 'Team Expenses to Approve', screen: 'ExpensePending', icon: '⏳' }],
       },
       {
         title: 'Leave Management',
@@ -415,7 +415,10 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
         ? [
             {
               title: 'Expenses',
-              items: [{ label: 'Pending Expenses', screen: 'ExpensePending' }],
+              items: [
+                { label: 'Pending Expenses', screen: 'ExpenseMy', params: { view: 'pending' } },
+                { label: 'Team Expenses to Approve', screen: 'ExpensePending' },
+              ],
             },
             {
               title: 'Reports',
@@ -605,7 +608,7 @@ function roleNavSections(user: CrmUser | null | undefined): NavSection[] {
       title: 'Expenses',
       icon: I.expenses,
       items: [
-        { label: 'Pending Expenses List', screen: 'ExpensePending', icon: '⏳' },
+        { label: 'Team Expenses to Approve', screen: 'ExpensePending', icon: '⏳' },
         { label: 'Finance Approved Exp List', screen: 'ExpenseFinancePending', icon: '🏦' },
         { label: 'Expense Approvers', screen: 'ExpenseApprovers', icon: '🏷️' },
         { label: 'Create Expense', screen: 'ExpenseCreate', icon: '➕' },
@@ -741,6 +744,8 @@ const WEB_PORTED_LINKS: { section: string; link: NavLink; allowed: (role: string
     allowed: (r, sa) => sa || r === 'Admin' || r === 'Finance Manager' || COORDINATOR_ROLES.has(r),
   },
   { section: 'Settings', link: { label: 'Roles & Permissions', screen: 'SettingsRoles', icon: '🔐' }, allowed: (r, sa) => sa || r === 'Admin' },
+  { section: 'Settings', link: { label: 'Bulk upload', screen: 'SettingsUpload', icon: '📤' }, allowed: (_r, sa) => sa },
+  { section: 'Settings', link: { label: 'Delete data', screen: 'SettingsDeleteData', icon: '🗑️' }, allowed: (_r, sa) => sa },
   ...BANK_PAYOUT_LINKS.map((link) => ({ section: 'Bank Payouts', link, allowed: (r: string, sa: boolean) => sa || r === 'Admin' })),
 ];
 
@@ -796,6 +801,7 @@ export function getNavSections(user: CrmUser | null | undefined): NavSection[] {
     items: section.items.flatMap((item): NavLink[] => {
       if (item.screen === 'ExpenseMy' && !item.params) {
         return [
+          { label: 'Pending Expenses', screen: 'ExpenseMy', params: { view: 'pending' }, icon: '⏳' },
           { label: 'All My Expenses', screen: 'ExpenseMy', params: { view: 'all' }, icon: '📄' },
         ];
       }
@@ -831,16 +837,28 @@ export function getNavSections(user: CrmUser | null | undefined): NavSection[] {
   const permittedAdvanceLinks = advanceLinks.filter((_, index) => user?.isSuperAdmin || role === 'Super Admin'
     || user?.rbacEnabled === false || user?.permissions?.includes(advanceKeys[index]));
 
-  // Every employee login can open the approval queue. The API lists only
-  // expenses routed or assigned to that person.
-  if (!hasScreen(sections, 'ExpensePending')) {
-    const pending: NavLink = { label: 'Pending Expenses List', screen: 'ExpensePending', icon: '⏳' };
+  // Pending Expenses is this login's own claims. Other people's claims are Team Expenses to Approve.
+  const hasOwnPending = sections.some((section) =>
+    section.items.some((item) => item.screen === 'ExpenseMy' && (item.params as { view?: string } | undefined)?.view === 'pending'));
+  if (!hasOwnPending) {
+    const ownPending: NavLink = { label: 'Pending Expenses', screen: 'ExpenseMy', params: { view: 'pending' }, icon: '⏳' };
     const expensesAt = sections.findIndex((section) => section.title === 'Expenses');
     if (expensesAt >= 0) {
-      sections[expensesAt] = { ...sections[expensesAt], items: [pending, ...sections[expensesAt].items] };
+      sections[expensesAt] = { ...sections[expensesAt], items: [ownPending, ...sections[expensesAt].items] };
     } else {
       const settingsAt = sections.findIndex((section) => section.title === 'Settings');
-      const expenses: NavSection = { title: 'Expenses', icon: I.expenses, items: [pending] };
+      const expenses: NavSection = { title: 'Expenses', icon: I.expenses, items: [ownPending] };
+      sections = settingsAt >= 0 ? [...sections.slice(0, settingsAt), expenses, ...sections.slice(settingsAt)] : [...sections, expenses];
+    }
+  }
+  if (!hasScreen(sections, 'ExpensePending') && !hasScreen(sections, 'ExpenseExecutiveManagerPending')) {
+    const team: NavLink = { label: 'Team Expenses to Approve', screen: 'ExpensePending', icon: '⏳' };
+    const expensesAt = sections.findIndex((section) => section.title === 'Expenses');
+    if (expensesAt >= 0) {
+      sections[expensesAt] = { ...sections[expensesAt], items: [...sections[expensesAt].items, team] };
+    } else {
+      const settingsAt = sections.findIndex((section) => section.title === 'Settings');
+      const expenses: NavSection = { title: 'Expenses', icon: I.expenses, items: [team] };
       sections = settingsAt >= 0 ? [...sections.slice(0, settingsAt), expenses, ...sections.slice(settingsAt)] : [...sections, expenses];
     }
   }

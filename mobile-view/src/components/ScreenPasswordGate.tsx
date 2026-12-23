@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import ScreenShell from '../ui/ScreenShell';
 import { colors, spacing } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
 import {
+  hydrateScreenUnlocks,
   isScreenUnlocked,
   passwordMatches,
   screenLockTitle,
@@ -17,10 +19,33 @@ export default function ScreenPasswordGate({
   lockKey: ScreenLockKey;
   children: React.ReactNode;
 }) {
-  const [unlocked, setUnlocked] = useState(() => isScreenUnlocked(lockKey));
+  const { user } = useAuth();
+  const userId = user?._id || '';
+  const [ready, setReady] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    setReady(false);
+    hydrateScreenUnlocks(userId).then(() => {
+      if (!active) return;
+      setUnlocked(isScreenUnlocked(lockKey));
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, lockKey]);
+
+  if (!ready) {
+    return (
+      <ScreenShell title={screenLockTitle(lockKey)}>
+        <Text style={styles.help}>Checking access…</Text>
+      </ScreenShell>
+    );
+  }
   if (unlocked) return <>{children}</>;
 
   const submit = () => {
@@ -29,8 +54,7 @@ export default function ScreenPasswordGate({
       setPassword('');
       return;
     }
-    unlockScreen(lockKey);
-    setUnlocked(true);
+    void unlockScreen(userId, lockKey).then(() => setUnlocked(true));
   };
 
   return (

@@ -66,6 +66,7 @@ export function logout() {
     localStorage.removeItem('authToken')
     localStorage.removeItem('authUser')
     try {
+      localStorage.removeItem('screenUnlock:all')
       const keys: string[] = []
       for (let i = 0; i < sessionStorage.length; i += 1) {
         const name = sessionStorage.key(i)

@@ -93,10 +93,11 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
     zone: '',
     zones: [] as string[],
     cluster: '',
+    executiveManagerId: '',
     district: '',
     city: '',
     pincode: '',
-    role: 'Executive',
+    role: '',
     designation: '',
     taggedEmployeeIds: [] as string[],
     dateOfBirth: '',
@@ -155,6 +156,8 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
 
   const scrollRef = useRef<ScrollView>(null);
   const clustersForZone = clustersByZone[form.zone] || [];
+  const [bdeClusters, setBdeClusters] = useState<Array<{ id: string; name: string; zone: string }>>([]);
+  const [bdeManagers, setBdeManagers] = useState<Array<{ id: string; name: string; role: string }>>([]);
   const singleZone = isSingleZoneRole(form.role);
   const usesZones = roleUsesZones(form.role);
 
@@ -178,6 +181,29 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         const zoneNamesFromApi = zoneDocs.map((z) => (z.name || '').trim()).filter(Boolean);
         setZones([...new Set([...Object.keys(zoneMap), ...zoneNamesFromApi])].sort((a, b) => a.localeCompare(b)));
         setClustersByZone(zoneMap);
+        const [clusterRows, employeeRows] = await Promise.all([
+          apiService.get('/clusters').catch(() => []),
+          apiService.get('/employees?isActive=true').catch(() => []),
+        ]);
+        setBdeClusters(
+          (Array.isArray(clusterRows) ? clusterRows : [])
+            .map((cluster: { _id?: string; name?: string; zoneId?: { name?: string } }) => ({
+              id: String(cluster._id || ''),
+              name: String(cluster.name || '').trim(),
+              zone: String(cluster.zoneId?.name || '').trim(),
+            }))
+            .filter((cluster: { id: string; name: string }) => cluster.id && cluster.name)
+        );
+        setBdeManagers(
+          (Array.isArray(employeeRows) ? employeeRows : [])
+            .filter((person: { role?: string }) => ['Executive Manager', 'Regional Manager', 'Admin'].includes(String(person.role || '')))
+            .map((person: { _id?: string; name?: string; role?: string }) => ({
+              id: String(person._id || ''),
+              name: String(person.name || '').trim(),
+              role: String(person.role || ''),
+            }))
+            .filter((person: { id: string; name: string }) => person.id && person.name)
+        );
       } catch {
         setZones([]);
         setClustersByZone({});
@@ -264,6 +290,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           zone: savedZones[0] || '',
           zones: savedZones,
           cluster: String(emp.cluster || ''),
+          executiveManagerId: emp.executiveManagerId ? String(emp.executiveManagerId?._id || emp.executiveManagerId) : '',
           district: String(emp.district || ''),
           city: String(emp.city || ''),
           pincode: String(emp.pincode || ''),
@@ -522,6 +549,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         ? form.temporaryAddress
         : formatPermanentAddress(form.temporaryAddressDetails);
     if (!form.firstName?.trim()) return fail('First Name is required');
+    if (!form.role) return fail('Select a user type');
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return fail('Enter a valid email');
     if (form.mobile.trim() && !/^\d{10,15}$/.test(form.mobile)) return fail('Enter a mobile number with 10 to 15 digits.');
     if (form.phone.trim() && !/^\d{10,15}$/.test(form.phone)) return fail('Company contact number must be 10 to 15 digits.');
@@ -537,13 +565,12 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
     const bankError = bankDetailsError(form);
     if (bankError) return fail(bankError);
 
-    const selectedZones = !usesZones
+    if (singleZone && !form.cluster.trim()) return fail('Select the BDE cluster');
+    if (singleZone && !form.executiveManagerId.trim()) return fail('Connect the BDE to a Zonal Manager, Regional Manager, or Admin');
+
+    const selectedZones = !usesZones || singleZone
       ? []
-      : singleZone
-        ? form.zone.trim()
-          ? [form.zone.trim()]
-          : []
-        : form.zones.map((z) => z.trim()).filter(Boolean);
+      : form.zones.map((z) => z.trim()).filter(Boolean);
 
     for (let i = 0; i < 2; i++) {
       const ref = form.references[i];
@@ -581,8 +608,9 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         permanentAddress: permanentAddressText,
         temporaryAddress,
         address1: temporaryAddress,
-        zone: selectedZones[0] || '',
-        zones: selectedZones,
+        zone: singleZone ? undefined : selectedZones[0] || '',
+        zones: singleZone ? undefined : selectedZones,
+        executiveManagerId: singleZone ? form.executiveManagerId : undefined,
         name: `${form.firstName} ${form.lastName}`.trim() || form.firstName || 'Executive',
         yearlySalary: ctc,
         monthlyTakeHome: takeHome,
@@ -590,7 +618,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
         password: undefined,
         empCode: form.empCode.trim() || undefined,
       };
-      if (form.role !== 'Executive' && form.role !== 'Admin') delete payload.cluster;
+      if (!isSingleZoneRole(form.role) && form.role !== 'Admin') delete payload.cluster;
       if (keepLegacyPermanentAddress) delete payload.permanentAddressDetails;
       payload.temporaryAddressSameAsPermanent = sameAsPermanent;
       payload.temporaryAddressDetails = sameAsPermanent ? form.permanentAddressDetails : form.temporaryAddressDetails;
@@ -899,6 +927,7 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           <WebSelect
             label="User Type"
             value={form.role}
+            placeholder="Select Option"
             onValueChange={(role) => {
               if (!role) return;
               if (role !== 'Manager') setProductId('');
@@ -944,19 +973,24 @@ export default function EmployeeNewScreen({ navigation, route }: any) {
           {!usesZones ? null : singleZone ? (
             <>
               <WebSelect
-                label="BDE Zone"
-                value={form.zone}
-                onValueChange={(zone) => setForm((f) => ({ ...f, zone, zones: zone ? [zone] : [], cluster: '' }))}
-                placeholder="Select Zone"
-                items={zones.map((zone) => ({ label: zone, value: zone }))}
-              />
-              <WebSelect
                 label="Cluster"
                 value={form.cluster}
-                onValueChange={(cluster) => setForm((f) => ({ ...f, cluster }))}
-                placeholder={!form.zone ? 'Select zone first' : clustersForZone.length === 0 ? 'No clusters linked to this zone' : 'Select Employee Cluster'}
-                disabled={!form.zone || clustersForZone.length === 0}
-                items={clustersForZone.map((cluster) => ({ label: cluster, value: cluster }))}
+                onValueChange={(cluster) => setForm((f) => ({ ...f, cluster, zone: '', zones: [] }))}
+                placeholder={bdeClusters.length === 0 ? 'No clusters yet' : 'Select cluster'}
+                items={bdeClusters.map((cluster) => ({
+                  label: cluster.zone ? `${cluster.name} · ${cluster.zone}` : cluster.name,
+                  value: cluster.name,
+                }))}
+              />
+              <WebSelect
+                label="Connected to"
+                value={form.executiveManagerId}
+                onValueChange={(executiveManagerId) => setForm((f) => ({ ...f, executiveManagerId }))}
+                placeholder="Zonal Manager, Regional Manager, or Admin"
+                items={bdeManagers.map((manager) => ({
+                  label: `${manager.name} · ${manager.role === 'Executive Manager' ? 'Zonal Manager' : manager.role}`,
+                  value: manager.id,
+                }))}
               />
             </>
           ) : (

@@ -119,8 +119,8 @@ export default function InactiveEmployeesPage() {
 
   const filtered = items.filter(
     (e) =>
-      e.name.toLowerCase().includes(q.toLowerCase()) ||
-      e.email.toLowerCase().includes(q.toLowerCase()) ||
+      String(e.name || '').toLowerCase().includes(q.toLowerCase()) ||
+      String(e.email || '').toLowerCase().includes(q.toLowerCase()) ||
       (e.phone || '').includes(q) ||
       (e.mobile || '').includes(q)
   )

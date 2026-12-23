@@ -80,6 +80,8 @@ export default function DCClientScreen({ navigation, route }: any) {
     grandTotal: number;
   } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [savedFinancialYear, setSavedFinancialYear] = useState('');
+  const currentSchoolYear = () => savedFinancialYear || academicYearFor();
 
   // Load on mount and whenever screen comes into focus (e.g. after closing a lead so new client appears)
   useFocusEffect(
@@ -95,6 +97,13 @@ export default function DCClientScreen({ navigation, route }: any) {
       const data = await apiService.get('/dc/employee/my', { timeout: 45000 });
       const dataArray = Array.isArray(data) ? data : [];
       setDcs(dataArray);
+      try {
+        const setting: any = await apiService.get('/financial-year');
+        const year = String(setting?.currentYear || '').trim();
+        setSavedFinancialYear(setting?.applied && /^\d{4}-\d{2}$/.test(year) ? year : '');
+      } catch {
+        setSavedFinancialYear('');
+      }
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to load clients');
     } finally {
@@ -151,7 +160,7 @@ export default function DCClientScreen({ navigation, route }: any) {
   const addNextYearPo = (dc: any) => {
     const orderId = getOrderId(dc);
     if (!orderId) return;
-    const year = yearFrom(Math.max(yearStart(dealYear(dc)) + 1, yearStart(academicYearFor())));
+    const year = yearFrom(Math.max(yearStart(dealYear(dc)) + 1, yearStart(currentSchoolYear())));
     const name = dc.customerName || dc.dcOrderId?.school_name || 'this school';
     Alert.alert('New Year PO', `Add a PO for ${year} for ${name}? The ${dealYear(dc)} PO stays as it is.`, [
       { text: 'Cancel', style: 'cancel' },

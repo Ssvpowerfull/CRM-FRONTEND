@@ -155,6 +155,7 @@ import FranchiseDetailScreen from './src/screens/Franchises/FranchiseDetailScree
 import SettingsPasswordScreen from './src/screens/Settings/SettingsPasswordScreen';
 import SettingsExpensesScreen from './src/screens/Settings/SettingsExpensesScreen';
 import SettingsUploadScreen from './src/screens/Settings/SettingsUploadScreen';
+import SettingsDeleteDataScreen from './src/screens/Settings/SettingsDeleteDataScreen';
 import SettingsSMSScreen from './src/screens/Settings/SettingsSMSScreen';
 import SettingsBackupScreen from './src/screens/Settings/SettingsBackupScreen';
 import ExpenseApproversScreen from './src/screens/Expenses/ExpenseApproversScreen';
@@ -195,17 +196,13 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { InAppCameraHost } from './src/components/InAppCamera';
 import { askAppPermissions } from './src/services/appPermissions';
 import { Component } from 'react';
-import { withPendingExpenseLock, withScreenLock } from './src/navigation/withScreenLock';
+import { withScreenLock } from './src/navigation/withScreenLock';
 
 const Stack = createNativeStackNavigator();
 
 const LockedDCEmpScreen = withScreenLock(DCEmpScreen, 'emp-dc');
 const LockedDCTermWiseScreen = withScreenLock(DCTermWiseScreen, 'term-wise-dc');
 const LockedDCTermWiseRequestDCScreen = withScreenLock(DCTermWiseRequestDCScreen, 'term-wise-dc');
-const LockedExpensePendingScreen = withScreenLock(ExpensePendingScreen, 'pending-expenses');
-const LockedExpenseMyScreen = withPendingExpenseLock(ExpenseMyScreen);
-const LockedExpenseManagerUpdateScreen = withScreenLock(ExpenseManagerUpdateScreen, 'pending-expenses');
-const LockedExpenseExecutiveManagerPendingScreen = withScreenLock(ExpenseExecutiveManagerPendingScreen, 'pending-expenses');
 const LockedReportsLeadsScreen = withScreenLock(ReportsLeadsScreen, 'leads-reports');
 const LockedReportsLeadsOpenScreen = withScreenLock(ReportsLeadsOpenScreen, 'leads-reports');
 const LockedReportsLeadsFollowupScreen = withScreenLock(ReportsLeadsFollowupScreen, 'leads-reports');
@@ -411,11 +408,11 @@ function AuthenticatedStack() {
         <Stack.Screen name="ExpenseList" component={ExpenseListScreen} />
         <Stack.Screen name="ExpenseCreate" component={ExpenseCreateScreen} />
         <Stack.Screen name="ExpenseEdit" component={ExpenseEditScreen} />
-        <Stack.Screen name="ExpensePending" component={LockedExpensePendingScreen} />
+        <Stack.Screen name="ExpensePending" component={ExpensePendingScreen} />
         <Stack.Screen name="ExpenseFinancePending" component={ExpenseFinancePendingScreen} />
-        <Stack.Screen name="ExpenseMy" component={LockedExpenseMyScreen} />
-        <Stack.Screen name="ExpenseManagerUpdate" component={LockedExpenseManagerUpdateScreen} />
-        <Stack.Screen name="ExpenseExecutiveManagerPending" component={LockedExpenseExecutiveManagerPendingScreen} />
+        <Stack.Screen name="ExpenseMy" component={ExpenseMyScreen} />
+        <Stack.Screen name="ExpenseManagerUpdate" component={ExpenseManagerUpdateScreen} />
+        <Stack.Screen name="ExpenseExecutiveManagerPending" component={ExpenseExecutiveManagerPendingScreen} />
         <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
         <Stack.Screen name="ExpenseResubmit" component={ExpenseResubmitScreen} />
 
@@ -480,6 +477,7 @@ function AuthenticatedStack() {
         {/* Settings */}
         <Stack.Screen name="SettingsPassword" component={SettingsPasswordScreen} />
         <Stack.Screen name="SettingsUpload" component={SettingsUploadScreen} />
+        <Stack.Screen name="SettingsDeleteData" component={SettingsDeleteDataScreen} />
         <Stack.Screen name="SettingsSMS" component={SettingsSMSScreen} />
         <Stack.Screen name="SettingsBackup" component={SettingsBackupScreen} />
         <Stack.Screen name="SettingsExpenses" component={SettingsExpensesScreen} />

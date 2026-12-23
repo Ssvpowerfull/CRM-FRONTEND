@@ -237,7 +237,7 @@ export default function ManagerPendingExpensesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Pending Expenses List</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Team Expenses to Approve</h1>
         <p className="text-sm text-neutral-500 mt-1">
           {isFinance
             ? 'Expenses approved at first level and awaiting your final approval.'

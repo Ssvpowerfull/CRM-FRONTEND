@@ -37,7 +37,7 @@ export default function ExpensesPage() {
   useEffect(() => {
     ;(async () => {
       try {
-        const data = await apiRequest<Expense[]>('/expenses')
+        const data = await apiRequest<Expense[]>('/expenses?my=true')
         setExpenses(data)
       } catch (_) {
       } finally {

@@ -284,6 +284,8 @@ function ClientDCPageInner() {
   const viewParam = useSearchParams().get('view')
   const view: 'orders' | 'clients' | 'all' = viewParam === 'orders' ? 'orders' : viewParam === 'clients' ? 'clients' : 'all'
   const currentUser = getCurrentUser()
+  const [savedFinancialYear, setSavedFinancialYear] = useState('')
+  const currentSchoolYear = () => savedFinancialYear || academicYearFor()
   const [items, setItems] = useState<DC[]>([])
   const [opsDraft, setOpsDraft] = useState<Record<string, ClientOpsDraft>>({})
   const [closureDraft, setClosureDraft] = useState<Record<string, DeliveryClosureDraft>>({})
@@ -652,7 +654,7 @@ function ClientDCPageInner() {
   const [yearChoice, setYearChoice] = useState('')
   const [savingYear, setSavingYear] = useState(false)
   const yearOptions = (current: string) => {
-    const now = Number(academicYearFor().slice(0, 4))
+    const now = Number(currentSchoolYear().slice(0, 4))
     return [now - 2, now - 1, now, now + 1].map(yearFrom).filter((y) => y !== current)
   }
   const openYearChange = (d: any) => {
@@ -682,7 +684,7 @@ function ClientDCPageInner() {
   const addNextYearPo = async (d: any) => {
     const orderId = typeof d.dcOrderId === 'object' ? d.dcOrderId?._id : d.dcOrderId || (d._isConvertedLead ? d._id : null)
     if (!orderId) return
-    const year = yearFrom(Math.max(Number(dealYear(d).slice(0, 4)) + 1, Number(academicYearFor().slice(0, 4))))
+    const year = yearFrom(Math.max(Number(dealYear(d).slice(0, 4)) + 1, Number(currentSchoolYear().slice(0, 4))))
     const name = d.customerName || d.dcOrderId?.school_name || 'this school'
     if (!window.confirm(`Add a PO for ${year} for ${name}? The ${dealYear(d)} PO stays as it is.`)) return
     setAddingYear(d._id)
@@ -999,6 +1001,15 @@ function ClientDCPageInner() {
     const t = setTimeout(() => setHighlightedEditProductRowId(null), 4000)
     return () => clearTimeout(t)
   }, [highlightedEditProductRowId])
+
+  useEffect(() => {
+    apiRequest<{ applied?: boolean; currentYear?: string }>('/financial-year')
+      .then((setting) => {
+        const year = String(setting?.currentYear || '').trim()
+        if (setting?.applied && /^\d{4}-\d{2}$/.test(year)) setSavedFinancialYear(year)
+      })
+      .catch(() => {})
+  }, [])
 
   const getProgramInvoiceGate = async (
     dcOrderId?: string | null,

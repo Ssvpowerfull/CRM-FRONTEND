@@ -171,7 +171,7 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     module: 'expenses',
     label: MODULE_LABELS.expenses,
     pages: [
-      { label: 'Pending Expenses List', href: '/dashboard/expenses/pending' },
+      { label: 'Team Expenses to Approve', href: '/dashboard/expenses/pending' },
       { label: 'Finance Approved Exp List', href: '/dashboard/expenses/finance-pending' },
       { label: 'Create Expenses', href: '/dashboard/expenses/create' },
       { label: 'Pending Expenses', href: '/dashboard/expenses/my?view=pending' },
@@ -232,6 +232,8 @@ export const RBAC_NAV_MODULES: RbacNavModule[] = [
     label: MODULE_LABELS.settings,
     pages: [
       { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
+      { label: 'Bulk upload', href: '/dashboard/settings/upload' },
+      { label: 'Delete data', href: '/dashboard/settings/delete-data' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
       { label: 'DB Backup', href: '/dashboard/settings/backup' },
@@ -312,6 +314,9 @@ export function buildRbacSidebarNav(
     const isAdmin = user?.role === 'Admin'
     if (!isSa && !isAdmin && mod.module === 'settings') {
       pages = pages.filter((page) => page.href !== '/dashboard/settings/roles')
+    }
+    if (!isSa && mod.module === 'settings') {
+      pages = pages.filter((page) => page.href !== '/dashboard/settings/upload' && page.href !== '/dashboard/settings/delete-data')
     }
     if (isSa && mod.module === 'product_managers') {
       pages = pages.filter((page) => page.href === '/dashboard/product-managers')

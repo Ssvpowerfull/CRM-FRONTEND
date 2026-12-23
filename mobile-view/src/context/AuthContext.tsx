@@ -132,7 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    clearScreenUnlocks();
+    await clearScreenUnlocks();
     const clearing = clearCredentials();
     activeToken.current = '';
     setUser(null);

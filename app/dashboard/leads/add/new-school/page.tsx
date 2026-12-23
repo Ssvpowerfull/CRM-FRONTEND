@@ -74,9 +74,12 @@ export default function NewSchoolPage() {
   })
   const isSuperAdmin = currentUser?.role === 'Super Admin' || Boolean(currentUser?.isSuperAdmin)
   const isAdmin = currentUser?.role === 'Admin'
+  const isZonalManager = currentUser?.role === 'Executive Manager' || currentUser?.role === 'Zonal Manager'
+  const isRegionalManager = currentUser?.role === 'Regional Manager'
+  const canChooseLeadZone = isAdmin || isZonalManager || isRegionalManager
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string; zone?: string; cluster?: string }[]>([])
   const [clustersForZone, setClustersForZone] = useState<string[]>([])
-  const [adminZones, setAdminZones] = useState<string[]>([])
+  const [leadZones, setLeadZones] = useState<string[]>([])
   const [geocoding, setGeocoding] = useState(false)
   
   // Product selections - checkboxes for interest + per-product status/term/strength
@@ -145,13 +148,13 @@ export default function NewSchoolPage() {
           const savedZones = Array.isArray((userProfile as { zones?: string[] }).zones)
             ? ((userProfile as { zones?: string[] }).zones || []).map((zone) => String(zone || '').trim()).filter(Boolean)
             : []
-          if (isAdmin) {
+          if (canChooseLeadZone) {
             const zoneRows = await apiRequest<{ name?: string }[]>('/zones').catch(() => [])
             const allZones = (Array.isArray(zoneRows) ? zoneRows : [])
               .map((zone) => String(zone?.name || '').trim())
               .filter(Boolean)
             const ownZones = savedZones.length ? savedZones : employeeZone ? [employeeZone] : []
-            setAdminZones(ownZones.length ? ownZones : allZones)
+            setLeadZones(ownZones.length ? ownZones : allZones)
           }
           if (employeeZone || employeeCluster) {
             setForm((f) => ({
@@ -572,7 +575,7 @@ export default function NewSchoolPage() {
               </Select>
             </div>
           )}
-          {isAdmin ? (
+          {canChooseLeadZone ? (
             <div>
               <Label>Zone *</Label>
               <Select
@@ -580,10 +583,10 @@ export default function NewSchoolPage() {
                 onValueChange={(zone) => setForm((f) => ({ ...f, zone, cluster: '', cluster_code: '' }))}
               >
                 <SelectTrigger className="bg-white text-neutral-900">
-                  <SelectValue placeholder={adminZones.length ? 'Select zone' : 'No zones available'} />
+                  <SelectValue placeholder={leadZones.length ? 'Select zone' : 'No zones available'} />
                 </SelectTrigger>
                 <SelectContent>
-                  {adminZones.map((zone) => (
+                  {leadZones.map((zone) => (
                     <SelectItem key={zone} value={zone}>{zone}</SelectItem>
                   ))}
                 </SelectContent>
@@ -785,33 +788,37 @@ export default function NewSchoolPage() {
           </div>
           <div>
             <Label>Cluster *</Label>
-            {clustersForZone.length > 0 ? (
-              <Select
-                value={form.cluster || undefined}
-                onValueChange={(v) =>
-                  setForm((f) => ({ ...f, cluster: v, cluster_code: v }))
-                }
-              >
-                <SelectTrigger className="bg-white text-neutral-900">
-                  <SelectValue placeholder="Select cluster" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clustersForZone.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <Input
-                className="bg-white text-neutral-900"
-                name="cluster"
-                value={form.cluster}
-                onChange={onChange}
-                placeholder="Cluster (from employee zone)"
-              />
-            )}
+            <Select
+              value={form.cluster || undefined}
+              onValueChange={(v) =>
+                setForm((f) => ({ ...f, cluster: v, cluster_code: v }))
+              }
+              disabled={!form.zone || clustersForZone.length === 0}
+            >
+              <SelectTrigger className="bg-white text-neutral-900">
+                <SelectValue
+                  placeholder={
+                    !form.zone
+                      ? isSuperAdmin
+                        ? 'Select BDE first'
+                        : 'Select zone first'
+                      : clustersForZone.length
+                        ? 'Select cluster'
+                        : 'No clusters linked to this zone'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {(form.cluster && !clustersForZone.includes(form.cluster)
+                  ? [...clustersForZone, form.cluster]
+                  : clustersForZone
+                ).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <Label>Latitude {geocoding ? '(locating…)' : '(auto)'}</Label>

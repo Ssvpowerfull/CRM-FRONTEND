@@ -10,6 +10,8 @@ const SETTINGS_LABELS: Record<string, string> = {
   expenses: 'Expense policy',
   offices: 'Office Locations',
   roles: 'Roles & Permissions',
+  upload: 'Bulk upload',
+  'delete-data': 'Delete data',
 }
 
 function getSettingsPageLabel(pathname: string): string {

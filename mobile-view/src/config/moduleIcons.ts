@@ -110,6 +110,7 @@ export const SCREEN_ICONS: Record<string, { name: IonName; color: string }> = {
   DeliverablesList: { name: 'file-tray-full-outline', color: '#0D9488' },
   SettingsPassword: { name: 'lock-closed-outline', color: '#6B7280' },
   SettingsUpload: { name: 'cloud-upload-outline', color: '#2563EB' },
+  SettingsDeleteData: { name: 'trash-outline', color: '#DC2626' },
   SettingsSMS: { name: 'chatbubble-outline', color: '#16A34A' },
   SettingsBackup: { name: 'save-outline', color: '#4F46E5' },
   SettingsExpenses: { name: 'options-outline', color: '#D97706' },

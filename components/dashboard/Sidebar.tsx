@@ -138,8 +138,8 @@ type NavItem = {
 }
 
 /**
- * Expense approval links. Admin-tagged approvers (any role) get the pending-list
- * permission from the API; Admin / Super Admin also manage who the approvers are.
+ * Own pending claims stay on Pending Expenses. Approving other people is Team Expenses to Approve.
+ * Admin / Super Admin also manage who the approvers are.
  */
 function ensureExpenseApprovalNav(
   nav: NavItem[],
@@ -148,40 +148,57 @@ function ensureExpenseApprovalNav(
 ): NavItem[] {
   const r = String(role || '')
   const isAdmin = r === 'Admin' || r === 'Super Admin'
+  if (!r || NON_EMPLOYEE_NAV_ROLES.has(r)) return nav
+
+  const renamed = nav.map((item) => {
+    if (!item.children) return item
+    const children = item.children.map((child) =>
+      child.href === '/dashboard/expenses/pending' || child.label === 'Pending Expenses List'
+        ? { ...child, label: 'Team Expenses to Approve', href: '/dashboard/expenses/pending' }
+        : child
+    )
+    return { ...item, children }
+  })
+
   const wanted: NonNullable<NavItem['children']> = []
-  if (r && !NON_EMPLOYEE_NAV_ROLES.has(r)) {
-    wanted.push({ label: 'Pending Expenses List', href: '/dashboard/expenses/pending' })
+  const linksCreate = renamed.some((item) =>
+    item.href === '/dashboard/expenses/create' || (item.children || []).some((c) => c.href === '/dashboard/expenses/create'))
+  if (!linksCreate) {
+    wanted.push(
+      { label: 'Create Expenses', href: '/dashboard/expenses/create' },
+      { label: 'All My Expenses', href: '/dashboard/expenses/my?view=all' },
+    )
+  }
+  const hasOwnPending = renamed.some((item) =>
+    (item.children || []).some((c) => (c.href || '').startsWith('/dashboard/expenses/my?view=pending')))
+  if (!hasOwnPending) {
+    wanted.push({ label: 'Pending Expenses', href: '/dashboard/expenses/my?view=pending' })
+  }
+  const hasTeamQueue = renamed.some((item) =>
+    (item.children || []).some((c) =>
+      c.href === '/dashboard/expenses/pending' || c.href === '/dashboard/expenses/executive-manager-pending'))
+  if (!hasTeamQueue) {
+    wanted.push({ label: 'Team Expenses to Approve', href: '/dashboard/expenses/pending' })
   }
   if (isAdmin || r === 'Finance Manager') {
     wanted.push({ label: 'Expense Approvers', href: '/dashboard/expenses/approvers' })
   }
-  // Every employee login can raise its own expenses.
-  if (r && !NON_EMPLOYEE_NAV_ROLES.has(r)) {
-    const linksCreate = nav.some((item) =>
-      item.href === '/dashboard/expenses/create' || (item.children || []).some((c) => c.href === '/dashboard/expenses/create'))
-    if (!linksCreate) {
-      wanted.unshift(
-        { label: 'Create Expenses', href: '/dashboard/expenses/create' },
-        { label: 'All My Expenses', href: '/dashboard/expenses/my?view=all' },
-      )
-    }
-  }
-  if (wanted.length === 0) return nav
+  if (wanted.length === 0) return renamed
 
-  const index = nav.findIndex((item) => item.label === 'Expenses')
+  const index = renamed.findIndex((item) => item.label === 'Expenses')
   if (index >= 0) {
-    const existing = nav[index]
+    const existing = renamed[index]
     const children = [...(existing.children || [])]
     for (const child of wanted) {
       if (!children.some((c) => c.href === child.href)) children.push(child)
     }
-    const next = [...nav]
+    const next = [...renamed]
     next[index] = { ...existing, children }
     return next
   }
-  const signOut = nav.findIndex((item) => item.href === '/auth/login')
+  const signOut = renamed.findIndex((item) => item.href === '/auth/login')
   const group: NavItem = { label: 'Expenses', icon: Calculator, children: wanted }
-  return signOut >= 0 ? [...nav.slice(0, signOut), group, ...nav.slice(signOut)] : [...nav, group]
+  return signOut >= 0 ? [...renamed.slice(0, signOut), group, ...renamed.slice(signOut)] : [...renamed, group]
 }
 
 /**
@@ -349,9 +366,8 @@ const LEAVE_REPORT_NAV_ROLES = new Set(['HR Manager', 'HR Executive', 'Admin', '
  * Admin approves new employees in the same Employee Verification queue as Super Admin and HR
  * (the old "Employee Requests" page read a different, legacy queue).
  */
-/** Old per-status expense links: All My Expenses has the Pending / Completed / Rejected filters. */
+/** Completed and Rejected stay inside All My Expenses. Pending Expenses is each login's own claims. */
 const OLD_EXPENSE_LINKS = new Set([
-  '/dashboard/expenses/my?view=pending',
   '/dashboard/expenses/my?view=completed',
   '/dashboard/expenses/my?view=rejected',
   '/dashboard/advance/status',
@@ -689,7 +705,7 @@ const NAV: NavItem[] = [
     label: 'Expenses',
     icon: Calculator,
     children: [
-      { label: 'Pending Expenses List', href: '/dashboard/expenses/pending' },
+      { label: 'Team Expenses to Approve', href: '/dashboard/expenses/pending' },
       { label: 'Finance Approved Exp List', href: '/dashboard/expenses/finance-pending' },
     ],
   },
@@ -731,6 +747,8 @@ const NAV: NavItem[] = [
     icon: Settings,
     children: [
       { label: 'Roles & Permissions', href: '/dashboard/settings/roles' },
+      { label: 'Bulk upload', href: '/dashboard/settings/upload' },
+      { label: 'Delete data', href: '/dashboard/settings/delete-data' },
       { label: 'Change Password', href: '/dashboard/settings/password' },
       { label: 'SMS', href: '/dashboard/settings/sms' },
       { label: 'DB Backup', href: '/dashboard/settings/backup' },
@@ -1690,6 +1708,20 @@ export function Sidebar() {
         href: '/dashboard/settings/roles',
         icon: Shield,
       })
+      if (!children.some((c) => (c.href || '') === '/dashboard/settings/upload')) {
+        const rolesAt = children.findIndex((c) => (c.href || '') === '/dashboard/settings/roles')
+        children.splice(rolesAt + 1, 0, {
+          label: 'Bulk upload',
+          href: '/dashboard/settings/upload',
+        })
+      }
+      if (!children.some((c) => (c.href || '') === '/dashboard/settings/delete-data')) {
+        const uploadAt = children.findIndex((c) => (c.href || '') === '/dashboard/settings/upload')
+        children.splice(uploadAt + 1, 0, {
+          label: 'Delete data',
+          href: '/dashboard/settings/delete-data',
+        })
+      }
       return { ...item, children }
     })
   } else if (isAdminNav) {
@@ -1728,6 +1760,14 @@ export function Sidebar() {
 
   // Pending DC is an operational queue owned by the Senior Coordinator.
   // Super Admin and Admin retain the normal system-wide override.
+  if (!isSuperAdminNav) {
+    finalNav = finalNav.map((item) => {
+      if (item.label !== 'Settings' || !item.children) return item
+      const children = item.children.filter((child) => child.href !== '/dashboard/settings/delete-data')
+      return children.length === item.children.length ? item : { ...item, children }
+    })
+  }
+
   if (!isSuperAdminNav && !isAdminNav && !isSeniorCoordinator) {
     finalNav = finalNav.map((item) => {
       if (!item.children) return item

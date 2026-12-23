@@ -99,8 +99,8 @@ export default function HierarchyAssignmentPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const match = (name: string, email: string) =>
-      !q || name.toLowerCase().includes(q) || email.toLowerCase().includes(q)
+    const match = (name?: string | null, email?: string | null) =>
+      !q || String(name || '').toLowerCase().includes(q) || String(email || '').toLowerCase().includes(q)
     return {
       regionalManagers: (overview?.regionalManagers || []).filter((item) => match(item.name, item.email)),
       regionalHeads: (overview?.regionalHeads || []).filter((item) => match(item.name, item.email)),

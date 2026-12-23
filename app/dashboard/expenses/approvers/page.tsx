@@ -173,7 +173,7 @@ export default function ExpenseApproversPage() {
           By default, BDE expenses go to their Zonal Manager and everyone else&apos;s go to Admin for first-level approval,
           then to the Finance Manager for final approval. Tag any user to take over first-level approval for an employee,
           a cluster, a zone, or everyone. The most specific tag wins (employee, then cluster, then zone, then all
-          employees); within the same level the newest tag wins. Tagged users see the Pending Expenses List after they
+          employees); within the same level the newest tag wins. Tagged users see Team Expenses to Approve after they
           next sign in.
         </p>
       </div>

@@ -94,7 +94,7 @@ const PAGE_ENTRIES = [
   { href: '/dashboard/payments/approved-payments', module: 'payments', resource: 'approved', label: 'Approved Payments' },
   { href: '/dashboard/payments/hold-payments', module: 'payments', resource: 'hold', label: 'HOLD Payments' },
   // Expenses
-  { href: '/dashboard/expenses/pending', module: 'expenses', resource: 'pending', label: 'Pending Expenses List' },
+  { href: '/dashboard/expenses/pending', module: 'expenses', resource: 'pending', label: 'Team Expenses to Approve' },
   { href: '/dashboard/expenses/finance-pending', module: 'expenses', resource: 'finance_pending', label: 'Finance Approved Exp List' },
   { href: '/dashboard/expenses/create', module: 'expenses', resource: 'create', label: 'Create Expense' },
   { href: '/dashboard/expenses/my', module: 'expenses', resource: 'my', label: 'My Expenses' },

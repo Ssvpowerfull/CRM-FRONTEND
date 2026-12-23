@@ -167,6 +167,7 @@ export const REGISTERED_MOBILE_SCREENS = new Set<string>([
   'SamplesRequest',
   'SettingsPassword',
   'SettingsUpload',
+  'SettingsDeleteData',
   'SettingsSMS',
   'SettingsBackup',
   'SettingsExpenses',

@@ -132,11 +132,12 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
     zone: '',
     zones: [] as string[],
     cluster: '',
+    executiveManagerId: '',
     department: '',
     district: '',
     city: '',
     pincode: '',
-    role: 'Executive',
+    role: '',
     designation: '',
     trainerProducts: [] as string[],
     verticalManagerId: '',
@@ -220,6 +221,8 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
   const [loadingProductSchools, setLoadingProductSchools] = useState(false)
   const [zones, setZones] = useState<string[]>([])
   const [clustersByZone, setClustersByZone] = useState<Record<string, string[]>>({})
+  const [bdeClusters, setBdeClusters] = useState<Array<{ id: string; name: string; zone: string }>>([])
+  const [bdeManagers, setBdeManagers] = useState<Array<{ id: string; name: string; role: string }>>([])
   const productHeads = useMemo(
     () => tagOptions.filter((employee) => employee.role === 'Manager'),
     [tagOptions]
@@ -268,6 +271,29 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
 
       setZones(allZones)
       setClustersByZone(zoneMap)
+      const [clusterRows, employeeRows] = await Promise.all([
+        apiRequest<Array<{ _id?: string; name?: string; zoneId?: { name?: string } | string }>>('/clusters').catch(() => []),
+        apiRequest<Array<{ _id?: string; name?: string; role?: string }>>('/employees?isActive=true').catch(() => []),
+      ])
+      setBdeClusters(
+        (Array.isArray(clusterRows) ? clusterRows : [])
+          .map((cluster) => ({
+            id: String(cluster._id || ''),
+            name: String(cluster.name || '').trim(),
+            zone: typeof cluster.zoneId === 'object' ? String(cluster.zoneId?.name || '').trim() : '',
+          }))
+          .filter((cluster) => cluster.id && cluster.name)
+      )
+      setBdeManagers(
+        (Array.isArray(employeeRows) ? employeeRows : [])
+          .filter((person) => ['Executive Manager', 'Regional Manager', 'Admin'].includes(String(person.role || '')))
+          .map((person) => ({
+            id: String(person._id || ''),
+            name: String(person.name || '').trim(),
+            role: String(person.role || ''),
+          }))
+          .filter((person) => person.id && person.name)
+      )
     } catch (e) {
       console.error('Failed to load zones & clusters', e)
     }
@@ -556,6 +582,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
       zone: savedZones[0] || '',
       zones: savedZones,
       cluster: String(emp.cluster || ''),
+      executiveManagerId: emp.executiveManagerId ? String(emp.executiveManagerId?._id || emp.executiveManagerId) : '',
       department: String(emp.department || ''),
       district: String(emp.district || ''),
       city: String(emp.city || ''),
@@ -749,6 +776,11 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
         setSubmitting(false)
         return
       }
+      if (!form.role) {
+        setError('Select a user type')
+        setSubmitting(false)
+        return
+      }
       if (form.dateOfBirth && form.dateOfBirth > todayDate()) {
         setError('Date of birth cannot be a future date')
         setSubmitting(false)
@@ -778,12 +810,19 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
         return
       }
 
-      const selectedZones = !roleUsesZones(form.role)
+      if (isSingleZoneRole(form.role) && !form.cluster.trim()) {
+        setError('Select the BDE cluster')
+        setSubmitting(false)
+        return
+      }
+      if (isSingleZoneRole(form.role) && !form.executiveManagerId.trim()) {
+        setError('Connect the BDE to a Zonal Manager, Regional Manager, or Admin')
+        setSubmitting(false)
+        return
+      }
+
+      const selectedZones = !roleUsesZones(form.role) || isSingleZoneRole(form.role)
         ? []
-        : isSingleZoneRole(form.role)
-        ? form.zone.trim()
-          ? [form.zone.trim()]
-          : []
         : form.zones.map((z) => z.trim()).filter(Boolean)
 
       for (let i = 0; i < 2; i++) {
@@ -853,8 +892,9 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
         mobile: mobileCheck.digits,
         temporaryAddress,
         permanentAddress: permanentAddressText,
-        zone: selectedZones[0],
-        zones: selectedZones,
+        zone: isSingleZoneRole(form.role) ? undefined : selectedZones[0],
+        zones: isSingleZoneRole(form.role) ? undefined : selectedZones,
+        executiveManagerId: isSingleZoneRole(form.role) ? form.executiveManagerId : undefined,
         name:
           `${identityCheck.values.firstName} ${identityCheck.values.lastName}`.trim() ||
           identityCheck.values.firstName ||
@@ -872,7 +912,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
         }),
       }
       // BDE and Admin can hold a cluster. Other roles do not store one.
-      if (form.role !== 'Executive' && form.role !== 'Admin') {
+      if (!isSingleZoneRole(form.role) && form.role !== 'Admin') {
         delete payload.cluster
       }
       if (keepLegacyPermanentAddress) {
@@ -1549,7 +1589,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
           <div>
             <Label>User Type</Label>
             <Select
-              value={form.role}
+              value={form.role || undefined}
               onValueChange={(v) => {
                 if (v !== 'Manager') setProductId('')
                 setForm((f) => {
@@ -1647,33 +1687,47 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
             <p className="text-sm text-neutral-600">A temporary password is created on the server and shown once after saving.</p>
           )}
           {!roleUsesZones(form.role) ? null : isSingleZoneRole(form.role) ? (
-            <div>
-              <Label>{isSingleZoneRole(form.role) ? 'BDE Zone' : 'Zone'}</Label>
-              <Select
-                value={form.zone}
-                onValueChange={(zone) =>
-                  setForm((f) => ({
-                    ...f,
-                    zone,
-                    zones: zone ? [zone] : [],
-                    cluster: '',
-                  }))
-                }
-              >
-                <SelectTrigger className="bg-white text-neutral-900">
-                  <SelectValue placeholder="Select Zone" />
-                </SelectTrigger>
-                <SelectContent>
-                  {zones.map((z) => (
-                    <SelectItem key={z} value={z}>
-                      {z}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="mt-1 text-xs text-neutral-500">
-                This zone routes the BDE approval to its assigned Zonal Manager.
-              </p>
+            <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
+              <div>
+                <Label>Cluster</Label>
+                <Select
+                  value={form.cluster}
+                  onValueChange={(cluster) => setForm((f) => ({ ...f, cluster, zone: '', zones: [] }))}
+                >
+                  <SelectTrigger className="bg-white text-neutral-900">
+                    <SelectValue placeholder="Select cluster" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bdeClusters.length === 0 ? (
+                      <div className="px-2 py-1.5 text-sm text-neutral-500">No clusters yet</div>
+                    ) : (
+                      bdeClusters.map((cluster) => (
+                        <SelectItem key={cluster.id} value={cluster.name}>
+                          {cluster.zone ? `${cluster.name} · ${cluster.zone}` : cluster.name}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Connected to</Label>
+                <Select
+                  value={form.executiveManagerId}
+                  onValueChange={(executiveManagerId) => setForm((f) => ({ ...f, executiveManagerId }))}
+                >
+                  <SelectTrigger className="bg-white text-neutral-900">
+                    <SelectValue placeholder="Zonal Manager, Regional Manager, or Admin" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bdeManagers.map((manager) => (
+                      <SelectItem key={manager.id} value={manager.id}>
+                        {manager.name} · {manager.role === 'Executive Manager' ? 'Zonal Manager' : manager.role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           ) : (
             <div className="md:col-span-2">
@@ -1681,7 +1735,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               <p className="text-xs text-neutral-500 mb-2">
                 {form.role === 'Executive Manager'
                   ? 'You may create the Zonal Manager first and assign zones later from Zones & Clusters.'
-                  : 'Select one or more zones. Only BDE is limited to a single zone.'}
+                  : 'Select one or more zones. Zone stays with the Zonal Manager. A BDE is assigned a cluster.'}
               </p>
               <div className="max-h-40 overflow-y-auto border rounded p-3 bg-white space-y-2">
                 {zones.length === 0 ? (
@@ -1701,7 +1755,7 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               </div>
             </div>
           )}
-          {(form.role === 'Executive' || form.role === 'Admin') && (
+          {form.role === 'Admin' && (
             <div className="md:col-span-2">
               <Label>Cluster</Label>
               <Select
@@ -1856,7 +1910,9 @@ export function EmployeeForm({ mode = 'create', employeeId }: EmployeeFormProps)
               {supportsEmployeeTagging(form.role) ? getTaggingSectionLabel(form.role) : 'Employee tagging'}
             </Label>
             <p className="text-xs text-neutral-500 mb-2">
-              {isSingleZoneRole(form.role)
+              {!form.role
+                ? 'Select a user type first.'
+                : isSingleZoneRole(form.role)
                 ? 'BDE is the last level, so a BDE does not tag anyone. Choose Coordinator or above to tag the next level: National Head → Regional Head → Regional Manager → Zonal Manager → Coordinators → BDE.'
                 : supportsEmployeeTagging(form.role)
                   ? 'Tag only the next level down.'

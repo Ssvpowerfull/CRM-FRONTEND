@@ -47,7 +47,7 @@ export default function ExpenseListScreen({ navigation, route }: any) {
   const loadExpenses = async () => {
     setLoading(true);
     try {
-      const endpoint = showMyExpenses ? '/expenses?my=true' : '/expenses';
+      const endpoint = '/expenses?my=true';
       const data = await apiService.get(endpoint);
       setExpenses(data);
     } catch (error: any) {

@@ -118,8 +118,8 @@ export default function ExecutiveManagersPage() {
 
   const filteredManagers = managers.filter(
     (manager) =>
-      manager.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      manager.email.toLowerCase().includes(searchTerm.toLowerCase())
+      String(manager.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(manager.email || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   return (

@@ -42,7 +42,9 @@ type Employee = {
 }
 
 type Zone = { _id: string; name: string }
-type Cluster = { _id: string; name: string }
+type Cluster = { _id: string; name: string; zoneId?: { name?: string } | string }
+const BDE_ROLES = ['Executive', 'Sales BDE', 'Employee', 'BDE']
+const isBdeRole = (role: string) => BDE_ROLES.includes(role)
 type School = { _id?: string; schoolName?: string; school_name?: string; name?: string; pincode?: string }
 
 const ASSIGN_AREAS_PATH = '/dashboard/executives/assign-areas'
@@ -60,6 +62,7 @@ export default function AssignAreasPage() {
   const [selectedZoneId, setSelectedZoneId] = useState('')
   const [selectedCluster, setSelectedCluster] = useState('')
   const [clusters, setClusters] = useState<Cluster[]>([])
+  const [allClusters, setAllClusters] = useState<Cluster[]>([])
   const [schools, setSchools] = useState<School[]>([])
   const [assigning, setAssigning] = useState(false)
   const [accessChecked, setAccessChecked] = useState(false)
@@ -67,13 +70,15 @@ export default function AssignAreasPage() {
   const loadEmployees = async () => {
     setLoading(true)
     try {
-      const [response, zonesRaw] = await Promise.all([
+      const [response, zonesRaw, clustersRaw] = await Promise.all([
         apiRequest<any>('/employees?isActive=true'),
         apiRequest<Zone[]>('/zones').catch(() => []),
+        apiRequest<Cluster[]>('/clusters').catch(() => []),
       ])
       const list = Array.isArray(response) ? response : response?.data || []
       setEmployees(list)
       setZones(Array.isArray(zonesRaw) ? zonesRaw : [])
+      setAllClusters(Array.isArray(clustersRaw) ? clustersRaw : [])
     } catch (err: any) {
       toast.error('Failed to load employees')
       console.error(err)
@@ -95,6 +100,7 @@ export default function AssignAreasPage() {
       isSuperAdmin ||
       role === 'Executive' ||
       role === 'Super Admin' ||
+      role === 'Admin' ||
       canAccessPath(user, ASSIGN_AREAS_PATH)
 
     if (!canAccess) {
@@ -157,6 +163,7 @@ export default function AssignAreasPage() {
       return
     }
     const zoneName = zones.find((z) => z._id === selectedZoneId)?.name || selectedEmployee.zone || ''
+    const bde = isBdeRole(selectedEmployee.role)
 
     setAssigning(true)
     try {
@@ -166,7 +173,7 @@ export default function AssignAreasPage() {
           employeeId: selectedEmployee._id,
           cluster: selectedCluster.trim(),
           area: selectedCluster.trim(),
-          zone: zoneName || undefined,
+          zone: bde ? undefined : zoneName || undefined,
         }),
       })
       toast.success(`Cluster assigned to ${selectedEmployee.name}`)
@@ -185,8 +192,8 @@ export default function AssignAreasPage() {
 
   const filteredEmployees = employees.filter((emp) => {
     const matchesSearch =
-      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      emp.email.toLowerCase().includes(searchTerm.toLowerCase())
+      String(emp.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(emp.email || '').toLowerCase().includes(searchTerm.toLowerCase())
     const matchesCity =
       !cityFilter || emp.assignedCity === cityFilter || emp.zone === cityFilter
     return matchesSearch && matchesCity
@@ -299,46 +306,80 @@ export default function AssignAreasPage() {
           <DialogHeader>
             <DialogTitle>Assign Cluster to {selectedEmployee?.name}</DialogTitle>
             <DialogDescription>
-              Select a zone, then a cluster. Schools already in that cluster are listed below.
+              {selectedEmployee && isBdeRole(selectedEmployee.role)
+                ? 'Select the BDE cluster. Zone comes from that cluster. Connected to stays the same.'
+                : 'Select a zone, then a cluster. Schools already in that cluster are listed below.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>Zone</Label>
-              <Select
-                value={selectedZoneId}
-                onValueChange={(v) => {
-                  setSelectedZoneId(v)
-                  setSelectedCluster('')
-                }}
-              >
-                <SelectTrigger className="bg-white">
-                  <SelectValue placeholder="Select zone" />
-                </SelectTrigger>
-                <SelectContent>
-                  {zones.map((z) => (
-                    <SelectItem key={z._id} value={z._id}>
-                      {z.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Cluster *</Label>
-              <Select value={selectedCluster} onValueChange={setSelectedCluster}>
-                <SelectTrigger className="bg-white">
-                  <SelectValue placeholder="Select cluster" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clusters.map((c) => (
-                    <SelectItem key={c._id} value={c.name}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {selectedEmployee && isBdeRole(selectedEmployee.role) ? (
+              <div>
+                <Label>Cluster *</Label>
+                <Select value={selectedCluster} onValueChange={setSelectedCluster}>
+                  <SelectTrigger className="bg-white">
+                    <SelectValue placeholder="Select cluster" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allClusters.map((c) => {
+                      const zoneName = typeof c.zoneId === 'object' ? c.zoneId?.name : ''
+                      return (
+                        <SelectItem key={c._id} value={c.name}>
+                          {zoneName ? `${c.name} · ${zoneName}` : c.name}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+                {selectedCluster ? (
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Zone from this cluster:{' '}
+                    {(() => {
+                      const picked = allClusters.find((c) => c.name === selectedCluster)
+                      return typeof picked?.zoneId === 'object' ? picked.zoneId?.name || '—' : '—'
+                    })()}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div>
+                  <Label>Zone</Label>
+                  <Select
+                    value={selectedZoneId}
+                    onValueChange={(v) => {
+                      setSelectedZoneId(v)
+                      setSelectedCluster('')
+                    }}
+                  >
+                    <SelectTrigger className="bg-white">
+                      <SelectValue placeholder="Select zone" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {zones.map((z) => (
+                        <SelectItem key={z._id} value={z._id}>
+                          {z.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Cluster *</Label>
+                  <Select value={selectedCluster} onValueChange={setSelectedCluster}>
+                    <SelectTrigger className="bg-white">
+                      <SelectValue placeholder="Select cluster" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clusters.map((c) => (
+                        <SelectItem key={c._id} value={c.name}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
             {selectedCluster && (
               <div className="border rounded p-3 bg-neutral-50 max-h-40 overflow-y-auto text-sm">
                 <p className="font-medium mb-2">Schools in this cluster</p>

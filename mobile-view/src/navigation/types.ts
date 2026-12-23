@@ -178,6 +178,7 @@ export type RootStackParamList = {
   // Settings
   SettingsPassword: undefined;
   SettingsUpload: undefined;
+  SettingsDeleteData: undefined;
   SettingsSMS: undefined;
   SettingsBackup: undefined;
 

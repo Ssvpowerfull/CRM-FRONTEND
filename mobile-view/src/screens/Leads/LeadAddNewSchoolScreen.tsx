@@ -84,8 +84,11 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
   /** Admin and Super Admin create from anywhere. Their lead does not record a field stop or expense. */
   const isOfficeCreator = user?.role === 'Admin' || isSuperAdmin;
   const isAdmin = user?.role === 'Admin';
+  const isZonalManager = user?.role === 'Executive Manager' || user?.role === 'Zonal Manager';
+  const isRegionalManager = user?.role === 'Regional Manager';
+  const canChooseLeadZone = isAdmin || isZonalManager || isRegionalManager;
   const [bdeOptions, setBdeOptions] = useState<{ _id: string; name: string; zone?: string; cluster?: string }[]>([]);
-  const [adminZones, setAdminZones] = useState<string[]>([]);
+  const [leadZones, setLeadZones] = useState<string[]>([]);
   const [clustersForZone, setClustersForZone] = useState<string[]>([]);
   const [form, setForm] = useState({
     school_type: 'New',
@@ -167,13 +170,13 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
         const savedZones = Array.isArray(userProfile.zones)
           ? userProfile.zones.map((zone: string) => String(zone || '').trim()).filter(Boolean)
           : [];
-        if (isAdmin) {
+        if (canChooseLeadZone) {
           const zoneRows = await apiService.get('/zones').catch(() => []);
           const allZones = (Array.isArray(zoneRows) ? zoneRows : [])
             .map((zone: { name?: string }) => String(zone?.name || '').trim())
             .filter(Boolean);
           const ownZones = savedZones.length ? savedZones : employeeZone ? [employeeZone] : [];
-          setAdminZones(ownZones.length ? ownZones : allZones);
+          setLeadZones(ownZones.length ? ownZones : allZones);
         }
         if (employeeZone || employeeCluster) {
           setForm((f) => ({
@@ -188,10 +191,9 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
       }
     };
     loadUserZone();
-  }, [user?._id, isAdmin]);
+  }, [user?._id, canChooseLeadZone]);
 
   useEffect(() => {
-    if (!isAdmin) return;
     let active = true;
     const loadClusters = async () => {
       if (!form.zone) {
@@ -219,7 +221,7 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
     return () => {
       active = false;
     };
-  }, [isAdmin, form.zone]);
+  }, [form.zone]);
 
   // The school's GPS point is taken from the phone (the BDE is at the school) and saved with the
   // lead; Latitude / Longitude are not shown on the form. Admin and Super Admin do not use it.
@@ -395,11 +397,11 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
       setErrorMessage('Select the BDE this school is assigned to');
       return;
     }
-    if (isAdmin && !form.zone?.trim()) {
+    if (!form.zone?.trim()) {
       setErrorMessage('Zone is required');
       return;
     }
-    if (isAdmin && !form.cluster?.trim()) {
+    if (!form.cluster?.trim()) {
       setErrorMessage('Cluster is required');
       return;
     }
@@ -813,10 +815,6 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
           onChangeText={(text) => setForm((f) => ({ ...f, mandal: text }))}
           placeholder="Enter mandal"
         />
-        {isSuperAdmin && form.cluster ? (
-          <FormField label="Cluster" value={form.cluster} onChangeText={() => {}} editable={false} />
-        ) : null}
-
         <FormField
           label="School Strength (students) *"
           value={form.strength}
@@ -912,25 +910,15 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
         <PageSection title="Follow-up">
 
 
-        {isAdmin ? (
-          <>
-            <WebSelect
-              label="Zone *"
-              value={form.zone}
-              onValueChange={(zone) => setForm((f) => ({ ...f, zone, cluster: '', cluster_code: '' }))}
-              placeholder={adminZones.length ? 'Select zone' : 'No zones available'}
-              items={adminZones.map((zone) => ({ label: zone, value: zone }))}
-            />
-            <WebSelect
-              label="Cluster *"
-              value={form.cluster}
-              onValueChange={(cluster) => setForm((f) => ({ ...f, cluster, cluster_code: cluster }))}
-              placeholder={!form.zone ? 'Select zone first' : clustersForZone.length ? 'Select cluster' : 'No clusters linked to this zone'}
-              disabled={!form.zone || clustersForZone.length === 0}
-              items={clustersForZone.map((cluster) => ({ label: cluster, value: cluster }))}
-            />
-          </>
-        ) : (
+        {canChooseLeadZone ? (
+          <WebSelect
+            label="Zone *"
+            value={form.zone}
+            onValueChange={(zone) => setForm((f) => ({ ...f, zone, cluster: '', cluster_code: '' }))}
+            placeholder={leadZones.length ? 'Select zone' : 'No zones available'}
+            items={leadZones.map((zone) => ({ label: zone, value: zone }))}
+          />
+        ) : !isSuperAdmin ? (
           <FormField
             label="Zone"
             value={form.zone}
@@ -938,7 +926,15 @@ export default function LeadAddNewSchoolScreen({ navigation }: any) {
             placeholder="Assigned zone"
             editable={false}
           />
-        )}
+        ) : null}
+        <WebSelect
+          label="Cluster *"
+          value={form.cluster}
+          onValueChange={(cluster) => setForm((f) => ({ ...f, cluster, cluster_code: cluster }))}
+          placeholder={!form.zone ? (isSuperAdmin ? 'Select BDE first' : 'Select zone first') : clustersForZone.length ? 'Select cluster' : 'No clusters linked to this zone'}
+          disabled={!form.zone || (clustersForZone.length === 0 && !form.cluster)}
+          items={(form.cluster && !clustersForZone.includes(form.cluster) ? [...clustersForZone, form.cluster] : clustersForZone).map((cluster) => ({ label: cluster, value: cluster }))}
+        />
 
 
         <View style={styles.fieldContainer}>

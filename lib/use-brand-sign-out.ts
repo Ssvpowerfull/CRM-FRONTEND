@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { markBrandIntroPlayed } from '@/lib/brand-intro'
+import { clearScreenUnlocks } from '@/lib/screenPassword'
 
 export function useBrandSignOut() {
   const router = useRouter()
@@ -15,6 +16,7 @@ export function useBrandSignOut() {
     window.setTimeout(() => {
       localStorage.removeItem('authToken')
       localStorage.removeItem('authUser')
+      clearScreenUnlocks()
       router.push('/auth/login')
     }, 2000)
   }

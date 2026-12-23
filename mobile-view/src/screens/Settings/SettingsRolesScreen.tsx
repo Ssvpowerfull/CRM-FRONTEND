@@ -9,6 +9,7 @@ import MessageBanner from '../../components/MessageBanner';
 import { useAuth } from '../../context/AuthContext';
 import { getRoleFlags } from '../../utils/roles';
 import { showConfirm } from '../../utils/showAlert';
+import FinancialYearCard from '../../components/FinancialYearCard';
 
 type Role = {
   _id: string;
@@ -268,6 +269,11 @@ export default function SettingsRolesScreen({ navigation }: any) {
         Save uses the ticks exactly. Unticking removes that access for every user on this role, and ticking it again
         restores exactly those ticks. A signed-in user picks up the saved ticks on the next page load.
       </Text>
+
+      <FinancialYearCard
+        canSave={getRoleFlags(user).isSuperAdmin}
+        onMessage={(type, message) => setBanner({ type, message })}
+      />
 
       <View style={styles.panel}>
         <WebSelect

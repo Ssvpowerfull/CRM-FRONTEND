@@ -229,14 +229,14 @@ export default function ActiveEmployeesPage() {
   const filtered = items
         .filter((e) => !roleFilter || displayRoleName(e.role) === roleFilter)
         .filter((e) =>
-          e.name.toLowerCase().includes(q.toLowerCase()) ||
-          e.email.toLowerCase().includes(q.toLowerCase()) ||
+          String(e.name || '').toLowerCase().includes(q.toLowerCase()) ||
+          String(e.email || '').toLowerCase().includes(q.toLowerCase()) ||
           (e.phone || '').includes(q) ||
           (e.cluster || '').toLowerCase().includes(q.toLowerCase()) ||
           (e.zone || '').toLowerCase().includes(q.toLowerCase()) ||
-          (e.zones || []).some((z) => z.toLowerCase().includes(q.toLowerCase()))
+          (e.zones || []).some((z) => String(z || '').toLowerCase().includes(q.toLowerCase()))
         )
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
 
   const zoneLabel = (e: Employee) => {
     const list = Array.isArray(e.zones) && e.zones.length ? e.zones : e.zone ? [e.zone] : []

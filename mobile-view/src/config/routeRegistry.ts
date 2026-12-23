@@ -126,6 +126,7 @@ export const ROUTE_REGISTRY: RouteEntry[] = [
 
   { webPath: '/dashboard/settings/password', mobileScreen: 'SettingsPassword', module: 'Settings', status: 'done' },
   { webPath: '/dashboard/settings/upload', mobileScreen: 'SettingsUpload', module: 'Settings', status: 'done' },
+  { webPath: '/dashboard/settings/delete-data', mobileScreen: 'SettingsDeleteData', module: 'Settings', status: 'done' },
   { webPath: '/dashboard/leads/renewal', mobileScreen: 'LeadsRenewalList', module: 'Leads', status: 'done' },
   { webPath: '/dashboard/settings/sms', mobileScreen: 'SettingsSMS', module: 'Settings', status: 'done' },
   { webPath: '/dashboard/settings/backup', mobileScreen: 'SettingsBackup', module: 'Settings', status: 'done' },

@@ -229,6 +229,10 @@ export function canAccessPath(
   }
   // Every login can change its own password.
   if (pathname === '/dashboard/settings/password') return true
+  // Company bulk upload is Super Admin only. Super Admin already returned above.
+  if (pathname === '/dashboard/settings/upload' || pathname.startsWith('/dashboard/settings/upload/')) return false
+  // Company data delete is Super Admin only. Super Admin already returned above.
+  if (pathname === '/dashboard/settings/delete-data' || pathname.startsWith('/dashboard/settings/delete-data/')) return false
   // Every employee login can open My Pay Slips. The page itself asks for the screen password.
   if (
     (pathname === '/dashboard/payslips' || pathname.startsWith('/dashboard/payslips/')) &&

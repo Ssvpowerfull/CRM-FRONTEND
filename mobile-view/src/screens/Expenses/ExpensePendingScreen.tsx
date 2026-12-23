@@ -211,7 +211,7 @@ export default function ExpensePendingScreen({ navigation }: any) {
 
   return (
     <ScreenShell
-      title="Pending Expenses List"
+      title="Team Expenses to Approve"
       loading={loading && !refreshing}
       refreshing={refreshing}
       onRefresh={onRefresh}

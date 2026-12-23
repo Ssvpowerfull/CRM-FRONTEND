@@ -19,6 +19,7 @@ import { apiRequest } from '@/lib/api'
 import { usePermissions } from '@/components/permissions/PermissionsProvider'
 import { MODULE_LABELS } from '@/lib/nav-permissions'
 import { displayRoleName } from '@/lib/roleLabels'
+import { FinancialYearCard } from '@/components/settings/FinancialYearCard'
 import { toast } from 'sonner'
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react'
 
@@ -236,6 +237,8 @@ export default function RolesPermissionsPage() {
           </Button>
         </div>
       </div>
+
+      <FinancialYearCard canSave={isSuperAdmin} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
         <Card className="p-3 h-fit max-h-[70vh] overflow-y-auto">
