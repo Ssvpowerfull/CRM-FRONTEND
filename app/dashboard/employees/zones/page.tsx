@@ -432,7 +432,7 @@ export default function ZonesPage() {
       <div>
         <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Zones & Clusters</h1>
         <p className="text-sm text-neutral-600 mt-1">
-          A zone gets a 2-letter code, a state, and Franchise or Own. Clusters are lettered A, B, C. School codes use state + zone code + cluster letter + a 3-digit school number.
+          A zone gets a 2-letter code, a state, and Franchise or Own. Clusters are lettered A to Z. School codes use state + zone code + cluster letter + a 3-digit school number.
         </p>
       </div>
 
