@@ -65,6 +65,7 @@ type DashboardPayload = {
   person: { _id: string; name: string; email: string; phone?: string; state?: string; department?: string; role: string }
   totals: Metrics
   directReports: Report[]
+  employees?: EmployeeRow[]
   activities: Activity[]
 }
 
@@ -326,6 +327,12 @@ export default function HierarchyDashboard({
           <p className="text-sm text-neutral-500">No lead, DC, or leave activity in this range.</p>
         ) : null}
       </Card>
+
+      {data.employees?.length ? (
+        <Card className="p-4 bg-white border border-neutral-200">
+          <EmployeeTerritory employees={data.employees} />
+        </Card>
+      ) : null}
 
       <div>
         <h2 className="text-lg font-semibold text-neutral-900 mb-3">{copy.reports}</h2>

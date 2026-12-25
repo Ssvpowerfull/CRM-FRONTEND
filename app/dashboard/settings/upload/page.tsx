@@ -84,15 +84,9 @@ export default function BulkUploadPage() {
       <Card className="p-4 md:p-6">
         <h1 className="text-2xl font-semibold">Bulk upload</h1>
         <p className="text-sm text-neutral-600 mt-2 max-w-3xl">
-          Save Financial Year on Roles & Permissions first. Then upload the company workbook.
-          The upload uses the sheet values only. A blank cell stays blank.
-          Role permission ticks stay on Roles & Permissions.
-        </p>
-        <p className="text-sm mt-2">
-          Financial Year:{' '}
-          <span className={format?.financialYearSaved ? 'text-emerald-700' : 'text-amber-700'}>
-            {format ? (format.financialYearSaved ? 'Saved' : 'Not saved yet') : 'Checking…'}
-          </span>
+          Upload the company workbook, or upload one company sheet at a time.
+          A blank required cell is not saved. Role names must match. A filled phone number must be unique.
+          Other cells stay as entered. Role permission ticks stay on Roles & Permissions.
         </p>
         <div className="flex flex-wrap gap-3 mt-4">
           <Button type="button" variant="outline" onClick={() => downloadFormat()}>
@@ -106,7 +100,7 @@ export default function BulkUploadPage() {
           <Button
             type="button"
             onClick={() => uploadWorkbook(file)}
-            disabled={!!uploading || !format?.financialYearSaved}
+            disabled={!!uploading}
           >
             {uploading === 'company' ? 'Uploading…' : 'Upload company workbook'}
           </Button>
@@ -116,17 +110,9 @@ export default function BulkUploadPage() {
       <Card className="p-4 md:p-6">
         <h2 className="text-lg font-semibold mb-3">Company workbook</h2>
         <p className="text-sm text-neutral-600 mb-4">
-          Use these sheet names and columns only. Extra columns or extra sheets are rejected.
-          Schools has one row per school. school_products has one row per product and financial year.
-          The usual chain is Regional Manager, Zonal Manager, BDE, then school.
-          owner_role can be Sales BDE, Executive, Executive Manager, Zonal Manager, Regional Manager, or Admin.
-          A school can belong to that owner directly. Zone and cluster stay on the school row.
-          A BDE row uses clusterName, reportsToEmail, and reportsToRole. Leave zoneName blank on a BDE row. Zone stays on the Zonal Manager.
-          reportsToRole can be Executive Manager, Zonal Manager, Regional Manager, or Admin.
-          A Regional Manager hierarchy row can list a Zonal Manager or a BDE. A Zonal Manager or Admin row lists BDEs.
-          Status must be Lead, PO Dropped, DC Dropped, Ever Clients, Client for Renewal, or Renewed.
-          purchase_status must be Purchased, Renewed, Not Renewed, PO Dropped, or DC Dropped.
-          Dates must be YYYY-MM-DD. Several emails or values use | between them.
+          Each of these 10 sheets can also be uploaded alone below.
+          Required cells cannot be blank. Role names can be the stored name or the display name, such as Zonal Manager or BDE.
+          A filled phone number must be unique. Several emails or values use | between them.
         </p>
         <div className="space-y-3">
           {(format?.sheets || []).map((sheet, index) => (
@@ -141,11 +127,9 @@ export default function BulkUploadPage() {
       </Card>
 
       <Card className="p-4 md:p-6">
-        <h2 className="text-lg font-semibold mb-3">Separate bulk upload options</h2>
+        <h2 className="text-lg font-semibold mb-3">Individual uploads</h2>
         <p className="text-sm text-neutral-600 mb-4">
-          Each option has its own fixed workbook. Upload one option at a time.
-          Extra columns or extra sheets are rejected. A blank cell stays blank.
-          Payments use the financial year written on that sheet.
+          Upload one sheet at a time. A blank required cell is not saved. A filled phone number must be unique.
         </p>
         <div className="space-y-4">
           {(format?.separate || []).map((option, index) => (

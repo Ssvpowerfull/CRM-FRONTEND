@@ -96,7 +96,7 @@ export default function HierarchyAssignScreen({ navigation }: { navigation: any 
       <Text style={styles.section}>Regional Managers</Text>
       {people(
         overview?.regionalManagers,
-        (item) => `${item.zonalManagerCount || 0} Zonal Managers`,
+        (item) => `${item.zonalManagerCount || 0} Zonal Managers · ${item.employeeCount || 0} employees`,
         (item) =>
           open(
             'Regional Manager',

@@ -15,7 +15,6 @@ type SeparateOption = { key: string; title: string; filename: string; note: stri
 export default function SettingsUploadScreen() {
   const { user } = useAuth();
   const { isSuperAdmin } = getRoleFlags(user);
-  const [financialYearSaved, setFinancialYearSaved] = useState(false);
   const [sheets, setSheets] = useState<SheetFormat[]>([]);
   const [separate, setSeparate] = useState<SeparateOption[]>([]);
   const [message, setMessage] = useState('');
@@ -25,8 +24,7 @@ export default function SettingsUploadScreen() {
     if (!isSuperAdmin) return;
     apiService
       .get('/bulk-upload/format')
-      .then((data: { financialYearSaved?: boolean; sheets?: SheetFormat[]; separate?: SeparateOption[] }) => {
-        setFinancialYearSaved(!!data?.financialYearSaved);
+      .then((data: { sheets?: SheetFormat[]; separate?: SeparateOption[] }) => {
         setSheets(data?.sheets || []);
         setSeparate(data?.separate || []);
       })
@@ -74,18 +72,14 @@ export default function SettingsUploadScreen() {
     <ScreenShell title="Bulk upload">
       <PageSection>
         <Text style={styles.help}>
-          Save Financial Year on Roles & Permissions first. Then upload the company workbook. Blank cells stay blank.
-          Role permission ticks stay on Roles & Permissions.
-          School owner_role can be Sales BDE, Executive, Executive Manager, Zonal Manager, Regional Manager, or Admin.
-          A BDE uses clusterName and is connected to a Zonal Manager, Regional Manager, or Admin. Zone stays on the Zonal Manager.
-          A Regional Manager can have a Zonal Manager or a direct BDE. A Zonal Manager has BDEs.
+          Upload the company workbook, or upload one sheet at a time. A blank required cell is not saved.
+          Role names must match. A filled phone number must be unique.
         </Text>
-        <Text style={styles.status}>Financial Year: {financialYearSaved ? 'Saved' : 'Not saved yet'}</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
         <WebButton
           title={uploading === 'company' ? 'Uploading…' : 'Upload company workbook'}
           onPress={() => upload()}
-          disabled={!!uploading || !financialYearSaved}
+          disabled={!!uploading}
           loading={uploading === 'company'}
         />
       </PageSection>
@@ -102,8 +96,8 @@ export default function SettingsUploadScreen() {
         </ScrollView>
       </PageSection>
       <PageSection>
-        <Text style={styles.sheetTitle}>Separate bulk upload options</Text>
-        <Text style={styles.help}>Each option has its own fixed workbook. Extra columns or extra sheets are rejected.</Text>
+        <Text style={styles.sheetTitle}>Individual uploads</Text>
+        <Text style={styles.help}>Upload one sheet at a time. A blank required cell is not saved.</Text>
         {separate.map((option, index) => (
           <View key={option.key} style={styles.sheet}>
             <Text style={styles.sheetTitle}>

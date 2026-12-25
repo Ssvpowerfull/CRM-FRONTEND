@@ -109,6 +109,17 @@ export default function HierarchyDashboardScreen({ navigation, route, level, per
         <StatCard label="Leaves" value={totals.leaves || 0} ion="calendar-outline" color="#4F46E5" bg="#E0E7FF" />
       </View>
 
+      {(Array.isArray(data?.employees) ? data.employees : []).length ? (
+        <>
+          <Text style={styles.section}>Employees</Text>
+          {data.employees.map((employee: any) => (
+            <Card key={employee._id}>
+              <CardTitle title={employee.name} subtitle={[employee.role, employee.zone, employee.cluster].filter(Boolean).join(' · ') || undefined} />
+            </Card>
+          ))}
+        </>
+      ) : null}
+
       <Text style={styles.section}>Assigned people</Text>
       {reports.length === 0 ? (
         <EmptyState icon="👥" title="Nothing assigned yet" message="Super Admin manages these assignments." />

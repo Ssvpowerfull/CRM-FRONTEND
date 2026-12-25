@@ -37,6 +37,7 @@ type RegionalManager = {
   regionalHeadId?: string | null
   assignedToName?: string
   zonalManagerCount?: number
+  employeeCount?: number
 }
 
 type RegionalHead = {
@@ -176,7 +177,7 @@ export default function HierarchyAssignmentPage() {
                 name: person.name,
                 email: person.email,
                 phone: person.phone,
-                meta: `${person.zonalManagerCount || 0} Zonal Managers`,
+                meta: `${person.zonalManagerCount || 0} Zonal Managers · ${person.employeeCount || 0} employees`,
                 dashboardHref: `/dashboard/hierarchy/regional-manager/${person._id}`,
                 onAssign: () =>
                   openAssign({
