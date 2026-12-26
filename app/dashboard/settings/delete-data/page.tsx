@@ -64,6 +64,12 @@ export default function DeleteDataPage() {
     setSelected((currentIds) => (currentIds.includes(id) ? currentIds.filter((item) => item !== id) : [...currentIds, id]))
   }
 
+  const allSelected = records.length > 0 && records.every((record) => selected.includes(record.id))
+
+  const toggleAll = () => {
+    setSelected(allSelected ? [] : records.map((record) => record.id))
+  }
+
   const handleDelete = async () => {
     if (!type || selected.length === 0) {
       toast.error('Select at least one record')
@@ -74,18 +80,30 @@ export default function DeleteDataPage() {
       return
     }
     setDeleting(true)
+    const result = { deleted: 0, errors: [] as { id: string; message: string }[] }
     try {
-      const result = await apiRequest<{ deleted: number; errors: { id: string; message: string }[] }>('/super-admin-delete', {
-        method: 'POST',
-        body: JSON.stringify({ type, ids: selected, confirm: 'DELETE' }),
-      })
+      const ids = [...selected]
+      for (let start = 0; start < ids.length; start += 50) {
+        const batch = await apiRequest<{ deleted: number; errors: { id: string; message: string }[] }>('/super-admin-delete', {
+          method: 'POST',
+          body: JSON.stringify({ type, ids: ids.slice(start, start + 50), confirm: 'DELETE' }),
+        })
+        result.deleted += batch.deleted || 0
+        result.errors.push(...(batch.errors || []))
+      }
       if (result.deleted) toast.success(`Deleted ${result.deleted}`)
-      if (result.errors?.length) toast.error(result.errors[0].message)
+      if (result.errors.length) toast.error(result.errors[0].message)
       setConfirmText('')
       await loadTypes()
       await loadRecords(type, query)
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Delete failed')
+      const message = error instanceof Error ? error.message : 'Delete failed'
+      toast.error(result.deleted ? `Deleted ${result.deleted}. ${message}` : message)
+      if (result.deleted) {
+        setConfirmText('')
+        await loadTypes().catch(() => undefined)
+        await loadRecords(type, query).catch(() => undefined)
+      }
     } finally {
       setDeleting(false)
     }
@@ -130,6 +148,21 @@ export default function DeleteDataPage() {
             Search
           </Button>
         </div>
+        {records.length > 0 ? (
+          <label className="flex items-center gap-3 p-3 text-sm cursor-pointer border rounded-md bg-neutral-50">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              ref={(element) => {
+                if (element) element.indeterminate = selected.length > 0 && !allSelected
+              }}
+              onChange={toggleAll}
+              disabled={deleting}
+              aria-label="Select all"
+            />
+            <span className="font-medium">Select all ({records.length})</span>
+          </label>
+        ) : null}
         <div className="border rounded-md divide-y max-h-[420px] overflow-y-auto bg-white">
           {records.length === 0 ? (
             <p className="p-4 text-sm text-neutral-500">No records found.</p>

@@ -59,6 +59,12 @@ export default function SettingsDeleteDataScreen() {
     setSelected((currentIds) => (currentIds.includes(id) ? currentIds.filter((item) => item !== id) : [...currentIds, id]));
   };
 
+  const allSelected = records.length > 0 && records.every((record) => selected.includes(record.id));
+
+  const toggleAll = () => {
+    setSelected(allSelected ? [] : records.map((record) => record.id));
+  };
+
   const handleDelete = () => {
     if (!type || selected.length === 0) {
       Alert.alert('Delete data', 'Select at least one record');
@@ -75,14 +81,27 @@ export default function SettingsDeleteDataScreen() {
         style: 'destructive',
         onPress: async () => {
           setDeleting(true);
+          let deleted = 0;
+          let firstError = '';
           try {
-            const result = await apiService.post('/super-admin-delete', { type, ids: selected, confirm: 'DELETE' });
-            setMessage(result?.errors?.[0]?.message || `Deleted ${result?.deleted || 0}`);
+            const ids = [...selected];
+            for (let start = 0; start < ids.length; start += 50) {
+              const result = await apiService.post('/super-admin-delete', { type, ids: ids.slice(start, start + 50), confirm: 'DELETE' });
+              deleted += result?.deleted || 0;
+              if (!firstError && result?.errors?.[0]?.message) firstError = result.errors[0].message;
+            }
+            setMessage(firstError || `Deleted ${deleted}`);
             setConfirmText('');
             await loadTypes();
             await loadRecords(type, query);
           } catch (error: any) {
-            setMessage(error?.message || 'Delete failed');
+            const failure = error?.message || 'Delete failed';
+            setMessage(deleted ? `Deleted ${deleted}. ${failure}` : failure);
+            if (deleted) {
+              setConfirmText('');
+              await loadTypes().catch(() => undefined);
+              await loadRecords(type, query).catch(() => undefined);
+            }
           } finally {
             setDeleting(false);
           }
@@ -127,7 +146,12 @@ export default function SettingsDeleteDataScreen() {
         {records.length === 0 ? (
           <Text style={styles.help}>No records found.</Text>
         ) : (
-          records.map((record) => (
+          <>
+          <TouchableOpacity onPress={toggleAll} style={styles.row}>
+            <Text style={styles.check}>{allSelected ? '☑' : '☐'}</Text>
+            <Text style={styles.title}>Select all ({records.length})</Text>
+          </TouchableOpacity>
+          {records.map((record) => (
             <TouchableOpacity key={record.id} onPress={() => toggle(record.id)} style={styles.row}>
               <Text style={styles.check}>{selected.includes(record.id) ? '☑' : '☐'}</Text>
               <View style={{ flex: 1 }}>
@@ -135,7 +159,8 @@ export default function SettingsDeleteDataScreen() {
                 {record.detail ? <Text style={styles.detail}>{record.detail}</Text> : null}
               </View>
             </TouchableOpacity>
-          ))
+          ))}
+          </>
         )}
       </PageSection>
       <PageSection>
