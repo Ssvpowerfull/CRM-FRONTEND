@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { apiRequest } from '@/lib/api'
@@ -69,6 +69,32 @@ const assignedIdOf = (school: School) => {
 
 const assignedLabel = (school: School) =>
   school.assignedName || (school.assigned_to && typeof school.assigned_to === 'object' ? school.assigned_to.name || '' : '')
+
+const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE'])
+/** Whose schools these are, seen from the login (same groups as the app). */
+const GROUPS = ['mine', 'regional', 'zonal', 'bde', 'unassigned', 'none', 'other'] as const
+type Group = (typeof GROUPS)[number]
+const GROUP_LABEL: Record<Group, string> = {
+  mine: 'My schools',
+  regional: 'Regional Manager schools',
+  zonal: 'Zonal Manager schools',
+  bde: 'BDE schools',
+  unassigned: 'Unassigned',
+  none: 'No owner',
+  other: 'Other staff',
+}
+
+function groupOf(school: School, myId: string): Group {
+  if (isUnassigned(school)) return 'unassigned'
+  const id = assignedIdOf(school)
+  if (!id) return 'none'
+  if (myId && id === myId) return 'mine'
+  const role = school.assignedRole || (school.assigned_to && typeof school.assigned_to === 'object' ? school.assigned_to.role || '' : '')
+  if (role === 'Regional Manager') return 'regional'
+  if (role === 'Executive Manager') return 'zonal'
+  if (BDE_ROLES.has(role)) return 'bde'
+  return 'other'
+}
 
 const zoneKey = (name?: string) => String(name || '').trim().toLowerCase()
 
@@ -164,6 +190,9 @@ export default function MySchoolsPage() {
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true
   const superAdmin = role === 'Super Admin' || user?.isSuperAdmin === true
   const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager'
+  const picksManager = seesManagers || role === 'Regional Manager'
+  const myId = String(user?._id || '')
+  const [group, setGroup] = useState<'' | Group>('')
   const [filter, setFilter] = useState<'All' | Tag>('All')
   const [schools, setSchools] = useState<School[]>([])
   const [loading, setLoading] = useState(true)
@@ -172,6 +201,8 @@ export default function MySchoolsPage() {
   const [managerId, setManagerId] = useState('')
   const [assignedId, setAssignedId] = useState('')
   const [reload, setReload] = useState(0)
+  const [recordNotice, setRecordNotice] = useState<{ schoolCode: string; message: string } | null>(null)
+  const reopenCode = useRef('')
 
   useEffect(() => {
     let cancelled = false
@@ -179,8 +210,16 @@ export default function MySchoolsPage() {
     apiRequest<School[]>('/dc-orders/my-schools')
       .then(async (res) => {
         const rows = Array.isArray(res) ? res : []
-        const next = seesTeam ? await withAssignments(rows) : rows
-        if (!cancelled) setSchools(next)
+        // A Zonal or Regional Manager's rows already carry their team's Zonal Manager from the server.
+        const next = seesManagers ? await withAssignments(rows) : rows
+        if (cancelled) return
+        setSchools(next)
+        const code = reopenCode.current
+        reopenCode.current = ''
+        if (code) {
+          const same = next.find((row) => String(row.school_code || '').trim().toUpperCase() === code.trim().toUpperCase())
+          setOpenId(same ? same._id : null)
+        }
       })
       .catch(() => {
         if (!cancelled) setSchools([])
@@ -191,32 +230,41 @@ export default function MySchoolsPage() {
     return () => {
       cancelled = true
     }
-  }, [seesTeam, reload])
+  }, [seesManagers, reload])
 
   const q = search.trim().toLowerCase()
+  const groupCounts = useMemo(() => {
+    const counts = new Map<Group, number>()
+    for (const s of schools) {
+      const g = groupOf(s, myId)
+      counts.set(g, (counts.get(g) || 0) + 1)
+    }
+    return GROUPS.filter((g) => counts.has(g)).map((g) => [g, counts.get(g) || 0] as const)
+  }, [schools, myId])
+  const inGroup = useMemo(() => (group ? schools.filter((s) => groupOf(s, myId) === group) : schools), [schools, group, myId])
   const managers = useMemo(() => {
     const map = new Map<string, string>()
-    for (const s of schools) {
+    for (const s of inGroup) {
       if (s.zonalManagerId) map.set(s.zonalManagerId, s.zonalManagerName || 'Zonal Manager')
     }
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [schools])
+  }, [inGroup])
   const assignees = useMemo(() => {
     const map = new Map<string, string>()
-    for (const s of schools) {
+    for (const s of inGroup) {
       if (managerId && s.zonalManagerId !== managerId) continue
       if (s.assignedId) map.set(s.assignedId, assignedLabel(s) || 'Assigned')
     }
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [schools, managerId])
+  }, [inGroup, managerId])
   const scoped = useMemo(
     () =>
-      schools.filter(
+      inGroup.filter(
         (s) =>
           (!managerId || s.zonalManagerId === managerId) &&
           (!assignedId || s.assignedId === assignedId)
       ),
-    [schools, managerId, assignedId]
+    [inGroup, managerId, assignedId]
   )
   const shown = useMemo(
     () =>
@@ -236,15 +284,34 @@ export default function MySchoolsPage() {
         <p className="text-sm text-neutral-600 mt-1">
           {seesManagers
             ? 'Schools assigned to Zonal Managers and BDEs. Click a school for its details.'
-            : seesTeam
-              ? 'Schools assigned to you and to the BDEs you supervise. Click a school for its details.'
-              : 'All your schools: leads and clients. Click a school for its details.'}
+            : role === 'Regional Manager'
+              ? 'Schools assigned to you, your Zonal Managers and their BDEs. Click a school for its details.'
+              : seesTeam
+                ? 'Schools assigned to you and to the BDEs you supervise. Click a school for its details.'
+                : 'All your schools: leads and clients. Click a school for its details.'}
         </p>
       </div>
       {superAdmin ? <BdeSchoolBulkUpload onUploaded={() => setReload((value) => value + 1)} /> : null}
+      {groupCounts.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {([['', schools.length], ...groupCounts] as Array<readonly ['' | Group, number]>).map(([g, n]) => (
+            <button
+              key={g || 'all'}
+              onClick={() => {
+                setGroup(g)
+                setManagerId('')
+                setAssignedId('')
+              }}
+              className={`rounded-full border px-3 py-1 text-sm ${group === g ? 'border-violet-600 bg-violet-600 text-white' : 'bg-white text-neutral-700'}`}
+            >
+              {g ? GROUP_LABEL[g] : 'All schools'} ({n})
+            </button>
+          ))}
+        </div>
+      ) : null}
       {seesTeam ? (
         <div className="flex flex-wrap items-center gap-2">
-          {seesManagers ? (
+          {picksManager ? (
             <select
               className="h-9 rounded-md border bg-white px-3 text-sm"
               value={managerId}
@@ -264,7 +331,7 @@ export default function MySchoolsPage() {
             value={assignedId}
             onChange={(e) => setAssignedId(e.target.value)}
           >
-            <option value="">All BDEs</option>
+            <option value="">{group === 'bde' ? 'All BDEs' : 'Everyone'}</option>
             {assignees.map(([id, name]) => (
               <option key={id} value={id}>{name}</option>
             ))}
@@ -288,8 +355,8 @@ export default function MySchoolsPage() {
           <thead className="bg-neutral-50 text-left text-neutral-600">
             <tr>
               <th className="py-2 px-3">School</th>
-              {superAdmin ? <th className="py-2 px-3">Old school code</th> : null}
-              <th className="py-2 px-3">{superAdmin ? 'New school code' : 'Code'}</th>
+              <th className="py-2 px-3">Old school code</th>
+              <th className="py-2 px-3">New school code</th>
               {seesTeam ? <th className="py-2 px-3">Zonal Manager</th> : null}
               {seesTeam ? <th className="py-2 px-3">Assigned to</th> : null}
               <th className="py-2 px-3">Contact</th>
@@ -301,11 +368,11 @@ export default function MySchoolsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="py-6 text-center text-neutral-500">Loading…</td>
+                <td colSpan={seesTeam ? 9 : 7} className="py-6 text-center text-neutral-500">Loading…</td>
               </tr>
             ) : shown.length === 0 ? (
               <tr>
-                <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="py-6 text-center text-neutral-500">No schools found.</td>
+                <td colSpan={seesTeam ? 9 : 7} className="py-6 text-center text-neutral-500">No schools found.</td>
               </tr>
             ) : (
               shown.map((s) => {
@@ -330,7 +397,7 @@ export default function MySchoolsPage() {
                         </span>
                       ) : null}
                     </td>
-                    {superAdmin ? <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.old_school_code || '—'}</td> : null}
+                    <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.old_school_code || '—'}</td>
                     <td className={`py-2 px-3 ${unassigned ? 'text-purple-800' : ''}`}>{s.school_code || '—'}</td>
                     {seesTeam ? <td className="py-2 px-3">{s.zonalManagerName || '—'}</td> : null}
                     {seesTeam ? (
@@ -364,12 +431,18 @@ export default function MySchoolsPage() {
                   </tr>
                   {openId === s._id ? (
                     <tr className={unassigned ? 'bg-purple-50/60' : 'bg-neutral-50'}>
-                      <td colSpan={(seesTeam ? 8 : 6) + (superAdmin ? 1 : 0)} className="p-4">
+                      <td colSpan={seesTeam ? 9 : 7} className="p-4">
                         <SchoolOverview
                           leadId={s._id}
                           onSchoolSaved={(saved) =>
                             setSchools((rows) => rows.map((row) => (row._id === s._id ? { ...row, ...saved } : row)))
                           }
+                          notice={recordNotice && recordNotice.schoolCode === s.school_code ? recordNotice.message : ''}
+                          onRecordsChanged={(change) => {
+                            setRecordNotice(change)
+                            reopenCode.current = change.schoolCode
+                            setReload((value) => value + 1)
+                          }}
                         />
                       </td>
                     </tr>

@@ -58,6 +58,8 @@ const DEFAULT_STAT_HREFS: (string | null)[] = [
 ]
 
 const HR_ROLES = new Set(['HR Manager', 'HR Executive'])
+/** Sales logins get the app's Home tiles, so web and app show the same numbers. */
+const SALES_HOME_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE', 'Executive Manager'])
 
 const ROLES_WITHOUT_CLIENTS = new Set([
   'Manager',
@@ -579,6 +581,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      {SALES_HOME_ROLES.has(currentUser?.role) ? <HomeSummaryTiles /> : null}
       {/* Premium Stat Cards - Minimal, elegant design */}
       {HR_ROLES.has(currentUser?.role) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

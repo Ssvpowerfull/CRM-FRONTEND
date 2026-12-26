@@ -9,6 +9,8 @@ import { apiRequest } from '@/lib/api'
 import { toast } from 'sonner'
 import { Eye, Users } from 'lucide-react'
 import { displayRoleName } from '@/lib/roleLabels'
+import { usePermissions } from '@/components/permissions/PermissionsProvider'
+import { HomeSummaryTiles } from '@/components/dashboard/HomeSummaryTiles'
 
 export type HierarchyLevel = 'regional-manager' | 'regional-head' | 'national-head'
 
@@ -212,6 +214,8 @@ export default function HierarchyDashboard({
   personId: string
 }) {
   const copy = COPY[level]
+  const { user } = usePermissions()
+  const ownDashboard = !!user?._id && String(user._id) === personId
   const [data, setData] = useState<DashboardPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [fromDate, setFromDate] = useState('')
@@ -283,6 +287,8 @@ export default function HierarchyDashboard({
           {data.person.department ? ` · ${data.person.department}` : ''}
         </p>
       </div>
+
+      {ownDashboard ? <HomeSummaryTiles /> : null}
 
       <Card className="p-4 bg-neutral-50 border border-neutral-200">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

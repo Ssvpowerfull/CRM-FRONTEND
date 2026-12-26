@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors } from '../../theme/colors';
@@ -50,6 +50,33 @@ type School = {
 };
 
 const isUnassigned = (s: School) => s.unassigned === true || s.assignedRole === 'Super Admin';
+
+const BDE_ROLES = new Set(['Executive', 'Sales BDE', 'Employee', 'BDE']);
+/** Whose schools these are, seen from the login (same groups as the website). */
+const GROUPS = ['mine', 'regional', 'zonal', 'bde', 'unassigned', 'none', 'other'] as const;
+type Group = (typeof GROUPS)[number];
+const GROUP_LABEL: Record<Group, string> = {
+  mine: 'My schools',
+  regional: 'Regional Manager schools',
+  zonal: 'Zonal Manager schools',
+  bde: 'BDE schools',
+  unassigned: 'Unassigned',
+  none: 'No owner',
+  other: 'Other staff',
+};
+
+function groupOf(s: School, myId: string): Group {
+  if (isUnassigned(s)) return 'unassigned';
+  const assigned = s.assigned_to;
+  const id = s.assignedId || (assigned && typeof assigned === 'object' ? String(assigned._id || '') : typeof assigned === 'string' ? assigned : '');
+  if (!id) return 'none';
+  if (myId && id === myId) return 'mine';
+  const role = s.assignedRole || '';
+  if (role === 'Regional Manager') return 'regional';
+  if (role === 'Executive Manager') return 'zonal';
+  if (BDE_ROLES.has(role)) return 'bde';
+  return 'other';
+}
 
 type Person = {
   _id: string;
@@ -151,8 +178,10 @@ export default function MySchoolsScreen() {
   const { user } = useAuth();
   const role = String(user?.role || '');
   const seesManagers = role === 'Admin' || role === 'Super Admin' || user?.isSuperAdmin === true;
-  const superAdmin = role === 'Super Admin' || user?.isSuperAdmin === true;
   const seesTeam = seesManagers || role === 'Executive Manager' || role === 'Regional Manager';
+  const picksManager = seesManagers || role === 'Regional Manager';
+  const myId = String(user?._id || '');
+  const [group, setGroup] = useState<'' | Group>('');
   const [schools, setSchools] = useState<School[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -161,6 +190,7 @@ export default function MySchoolsScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [managerId, setManagerId] = useState('');
   const [assignedId, setAssignedId] = useState('');
+  const reopenCode = useRef('');
 
   const load = useCallback(async () => {
     try {
@@ -171,14 +201,21 @@ export default function MySchoolsScreen() {
         if (r.school_code) points[r.school_code] = r.schoolLocation || null;
       });
       primeSchoolLocations(points);
-      setSchools(seesTeam ? await withAssignments(rows) : rows);
+      // A Zonal or Regional Manager's rows already carry their team's Zonal Manager from the server.
+      setSchools(seesManagers ? await withAssignments(rows) : rows);
+      const code = reopenCode.current.trim().toUpperCase();
+      reopenCode.current = '';
+      if (code) {
+        const same = rows.find((r) => String(r.school_code || '').trim().toUpperCase() === code);
+        setOpenId(same ? same._id : null);
+      }
     } catch (e: any) {
       showAlert('Error', e?.message || 'Failed to load schools');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [seesTeam]);
+  }, [seesManagers]);
 
   useFocusEffect(
     useCallback(() => {
@@ -187,13 +224,21 @@ export default function MySchoolsScreen() {
   );
 
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const managers = [...new Map(schools.filter((s) => s.zonalManagerId).map((s) => [s.zonalManagerId as string, s.zonalManagerName || 'Zonal Manager'])).entries()];
+  const groupTotals = new Map<Group, number>();
+  for (const s of schools) {
+    const g = groupOf(s, myId);
+    groupTotals.set(g, (groupTotals.get(g) || 0) + 1);
+  }
+  const groupCounts = GROUPS.filter((g) => groupTotals.has(g)).map((g) => [g, groupTotals.get(g) || 0] as const);
+  const inGroup = group ? schools.filter((s) => groupOf(s, myId) === group) : schools;
+  const byName = (a: [string, string], b: [string, string]) => a[1].localeCompare(b[1]);
+  const managers = [...new Map(inGroup.filter((s) => s.zonalManagerId).map((s) => [s.zonalManagerId as string, s.zonalManagerName || 'Zonal Manager'])).entries()].sort(byName);
   const assignees = [...new Map(
-    schools
+    inGroup
       .filter((s) => s.assignedId && (!managerId || s.zonalManagerId === managerId))
       .map((s) => [s.assignedId as string, s.assignedName || 'Assigned']),
-  ).entries()];
-  const scoped = schools.filter((s) => (!managerId || s.zonalManagerId === managerId) && (!assignedId || s.assignedId === assignedId));
+  ).entries()].sort(byName);
+  const scoped = inGroup.filter((s) => (!managerId || s.zonalManagerId === managerId) && (!assignedId || s.assignedId === assignedId));
   const visible = scoped.filter((s) => {
     if (filter !== 'All' && s.statusTag !== filter) return false;
     if (!words.length) return true;
@@ -211,9 +256,11 @@ export default function MySchoolsScreen() {
       subtitle={
         seesManagers
           ? 'Schools assigned to Zonal Managers and BDEs. Tap a school for its details.'
-          : seesTeam
-            ? 'Schools assigned to you and to the BDEs you supervise. Tap a school for its details.'
-            : 'All your schools: leads and clients. Tap a school for its details.'
+          : role === 'Regional Manager'
+            ? 'Schools assigned to you, your Zonal Managers and their BDEs. Tap a school for its details.'
+            : seesTeam
+              ? 'Schools assigned to you and to the BDEs you supervise. Tap a school for its details.'
+              : 'All your schools: leads and clients. Tap a school for its details.'
       }
       loading={loading && !refreshing}
       refreshing={refreshing}
@@ -223,7 +270,22 @@ export default function MySchoolsScreen() {
       }}
     >
       <WebInput placeholder="Search school, code, contact, area…" value={search} onChangeText={setSearch} />
-      {seesManagers ? (
+      {groupCounts.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginBottom: 12 }}>
+          {([['', schools.length], ...groupCounts] as Array<readonly ['' | Group, number]>).map(([g, n]) => (
+            <TouchableOpacity
+              key={g || 'all'}
+              style={[styles.chip, group === g && styles.groupOn]}
+              onPress={() => { setGroup(g); setManagerId(''); setAssignedId(''); }}
+            >
+              <Text style={[styles.chipText, group === g && styles.chipTextOn]}>
+                {g ? GROUP_LABEL[g] : 'All schools'} ({n})
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      ) : null}
+      {picksManager ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginBottom: 12 }}>
           <TouchableOpacity style={[styles.chip, !managerId && styles.chipOn]} onPress={() => { setManagerId(''); setAssignedId(''); }}>
             <Text style={[styles.chipText, !managerId && styles.chipTextOn]}>All Zonal Managers</Text>
@@ -238,7 +300,7 @@ export default function MySchoolsScreen() {
       {seesTeam ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginBottom: 12 }}>
           <TouchableOpacity style={[styles.chip, !assignedId && styles.chipOn]} onPress={() => setAssignedId('')}>
-            <Text style={[styles.chipText, !assignedId && styles.chipTextOn]}>All BDEs</Text>
+            <Text style={[styles.chipText, !assignedId && styles.chipTextOn]}>{group === 'bde' ? 'All BDEs' : 'Everyone'}</Text>
           </TouchableOpacity>
           {assignees.map(([id, name]) => (
             <TouchableOpacity key={id} style={[styles.chip, assignedId === id && styles.chipOn]} onPress={() => setAssignedId(id)}>
@@ -267,10 +329,7 @@ export default function MySchoolsScreen() {
             <Card key={s._id} onPress={() => setOpenId(open ? null : s._id)} style={unassigned ? styles.unassignedCard : undefined}>
               <CardTitle
                 title={s.school_name || 'Unnamed School'}
-                subtitle={(superAdmin
-                  ? [`Old: ${s.old_school_code || '—'}`, `New: ${s.school_code || '—'}`, s.year]
-                  : [s.school_code, s.year]
-                ).filter(Boolean).join(' · ') || undefined}
+                subtitle={[`Old: ${s.old_school_code || '—'}`, `New: ${s.school_code || '—'}`, s.year].filter(Boolean).join(' · ')}
                 badge={unassigned ? 'Unassigned' : s.statusTag}
                 tone={unassigned ? 'purple' : TAG_TONE[s.statusTag] || 'neutral'}
                 titleColor={unassigned ? '#7E22CE' : undefined}
@@ -290,7 +349,15 @@ export default function MySchoolsScreen() {
                   {open ? 'Hide details ⌃' : 'Details ⌄'}
                 </Text>
               </View>
-              {open ? <SchoolOverview leadId={s._id} /> : null}
+              {open ? (
+                <SchoolOverview
+                  leadId={s._id}
+                  onRecordsChanged={({ schoolCode }) => {
+                    reopenCode.current = schoolCode;
+                    load();
+                  }}
+                />
+              ) : null}
             </Card>
           );
         })
@@ -310,6 +377,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipOn: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  groupOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   chipTextOn: { color: colors.textLight },
   footer: { alignItems: 'flex-end', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEF2F7' },

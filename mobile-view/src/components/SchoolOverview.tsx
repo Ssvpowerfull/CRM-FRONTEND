@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { WebInput } from '../ui/WebPrimitives';
 import { showAlert } from '../utils/showAlert';
 import { sanitizePhoneDigits } from '../utils/phone';
+import { DcRecordRow, DealRecordRow, SchoolInfoForm } from './SchoolRecordEditors';
 
 export type Overview = {
   lead: Record<string, any>;
@@ -31,16 +32,22 @@ export default function SchoolOverview({
   onEdit,
   only,
   data: given,
+  onRecordsChanged,
 }: {
   leadId: string;
   onEdit?: () => void;
   only?: OverviewSection;
   /** Already-loaded overview (School page); skips the fetch. */
   data?: Overview | null;
+  /** After Super Admin edits or deletes a deal record or DC; a caller that passed data reloads it here. */
+  onRecordsChanged?: (change: { schoolCode: string; message: string }) => void;
 }) {
   const show = (key: OverviewSection) => !only || only === key;
   const { user } = useAuth();
   const superAdmin = user?.role === 'Super Admin' || user?.isSuperAdmin === true;
+  const [schoolId, setSchoolId] = useState(leadId);
+  const [dcStatuses, setDcStatuses] = useState<string[]>([]);
+  const [editingInfo, setEditingInfo] = useState(false);
   const [loaded, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [oldCodeDraft, setOldCodeDraft] = useState('');
@@ -57,6 +64,7 @@ export default function SchoolOverview({
   };
 
   useEffect(() => {
+    setSchoolId(leadId);
     if (given) return undefined;
     let alive = true;
     apiService
@@ -82,17 +90,52 @@ export default function SchoolOverview({
     });
   }, [given, savedSchool]);
 
+  const editsRecords = superAdmin && (show('deals') || show('dcs'));
+  useEffect(() => {
+    if (!editsRecords) return;
+    apiService
+      .get('/school-records/dc-statuses')
+      .then((list) => setDcStatuses(Array.isArray(list) ? list : []))
+      .catch(() => setDcStatuses([]));
+  }, [editsRecords]);
+
+  /** Reloads after a deal record or DC changed; a deleted deal record that opened this card hands over to another one. */
+  const recordsChanged = async (message: string, deletedDealId?: string) => {
+    const schoolCode = String(data?.lead?.school_code || '');
+    if (!given) {
+      let id = schoolId;
+      if (deletedDealId && deletedDealId === schoolId) {
+        id = data?.orders.find((o) => o._id !== deletedDealId)?._id || schoolId;
+        setSchoolId(id);
+      }
+      try {
+        const res = await apiService.get(`/leads/${id}/overview`);
+        setData(res);
+        fillDrafts(res?.lead);
+      } catch (e: any) {
+        setError(e?.message || 'Could not load the school');
+      }
+    }
+    showAlert('School', message);
+    onRecordsChanged?.({ schoolCode, message });
+  };
+
   if (error) return <Text style={styles.error}>{error}</Text>;
   if (!data) return <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />;
 
-  const l = {
+  const l: Record<string, any> = {
     ...data.lead,
     school_code: savedSchool?.school_code ?? data.lead.school_code,
     old_school_code: savedSchool?.old_school_code ?? data.lead.old_school_code,
     contact_mobile: savedSchool?.contact_mobile ?? data.lead.contact_mobile,
   };
   const details: [string, any][] = [
-    ...(superAdmin ? [] : ([['School code', l.school_code || '—']] as [string, any][])),
+    ...(superAdmin
+      ? []
+      : ([
+          ['Old school code', l.old_school_code || '—'],
+          ['New school code', l.school_code || '—'],
+        ] as [string, any][])),
     ['School type', l.school_type],
     ['Contact person', l.contact_person],
     ...(superAdmin ? [] : ([['Contact mobile', l.contact_mobile]] as [string, any][])),
@@ -114,6 +157,11 @@ export default function SchoolOverview({
     ['Managed by', l.managed_by?.name],
     ['Remarks', l.remarks],
   ];
+  /** Only what Super Admin changed; the mobile is optional so the codes can be saved on their own. */
+  const identityChanges: Record<string, string> = {};
+  if (oldCodeDraft.trim() !== String(l.old_school_code || '').toUpperCase()) identityChanges.old_school_code = oldCodeDraft.trim();
+  if (codeDraft.trim() !== String(l.school_code || '').toUpperCase()) identityChanges.school_code = codeDraft.trim();
+  if (mobileDraft.trim() && mobileDraft.trim() !== String(l.contact_mobile || '')) identityChanges.contact_mobile = mobileDraft.trim();
 
   return (
     <View style={styles.wrap}>
@@ -140,21 +188,18 @@ export default function SchoolOverview({
         {superAdmin ? (
           <View style={{ marginTop: 8, gap: 6 }}>
             <Text style={styles.key}>Old school code</Text>
-            <WebInput value={oldCodeDraft} onChangeText={setOldCodeDraft} placeholder="—" autoCapitalize="characters" />
+            <WebInput value={oldCodeDraft} onChangeText={(text) => setOldCodeDraft(text.toUpperCase())} placeholder="—" autoCapitalize="characters" />
             <Text style={styles.key}>New school code</Text>
-            <WebInput value={codeDraft} onChangeText={setCodeDraft} placeholder="Not generated" autoCapitalize="characters" />
+            <WebInput value={codeDraft} onChangeText={(text) => setCodeDraft(text.toUpperCase())} placeholder="Not generated" autoCapitalize="characters" />
             <Text style={styles.key}>Mobile number</Text>
             <WebInput value={mobileDraft} onChangeText={(text) => setMobileDraft(sanitizePhoneDigits(text))} placeholder="10 to 15 digits" keyboardType="phone-pad" />
             <TouchableOpacity
-              disabled={savingCode || !mobileDraft.trim() || (!!l.school_code && !codeDraft.trim())}
+              disabled={savingCode || !Object.keys(identityChanges).length || (!!l.school_code && !codeDraft.trim())}
+              style={(savingCode || !Object.keys(identityChanges).length) ? { opacity: 0.5 } : undefined}
               onPress={async () => {
                 setSavingCode(true);
                 try {
-                  const saved = await apiService.put(`/dc-orders/${leadId}/school-code`, {
-                    old_school_code: oldCodeDraft.trim(),
-                    school_code: codeDraft.trim(),
-                    contact_mobile: mobileDraft.trim(),
-                  });
+                  const saved = await apiService.put(`/dc-orders/${schoolId}/school-code`, identityChanges);
                   const next = {
                     school_code: String(saved?.school_code || ''),
                     old_school_code: String(saved?.old_school_code || ''),
@@ -163,6 +208,7 @@ export default function SchoolOverview({
                   setSavedSchool(next);
                   fillDrafts(next);
                   setData((current) => (current ? { ...current, lead: { ...current.lead, ...next } } : current));
+                  onRecordsChanged?.({ schoolCode: next.school_code, message: 'School code saved.' });
                 } catch (e: any) {
                   showAlert('School', e?.message || 'Could not save the school');
                 } finally {
@@ -173,6 +219,22 @@ export default function SchoolOverview({
               <Text style={styles.action}>{savingCode ? 'Saving…' : 'Save'}</Text>
             </TouchableOpacity>
           </View>
+        ) : null}
+        {superAdmin && editingInfo ? (
+          <SchoolInfoForm
+            lead={l}
+            schoolId={schoolId}
+            onCancel={() => setEditingInfo(false)}
+            onSaved={async () => {
+              setEditingInfo(false);
+              await recordsChanged('School details saved on every record of this school.');
+            }}
+          />
+        ) : null}
+        {superAdmin && !editingInfo ? (
+          <TouchableOpacity onPress={() => setEditingInfo(true)}>
+            <Text style={styles.action}>Edit school info ›</Text>
+          </TouchableOpacity>
         ) : null}
         {onEdit ? (
           <TouchableOpacity onPress={onEdit}>
@@ -185,11 +247,7 @@ export default function SchoolOverview({
       {show('deals') ? (
       <Section title={`Deals / POs (${data.orders.length})`}>
         {data.orders.map((o) => (
-          <Line
-            key={o._id}
-            main={`${o.dc_code || 'Deal'} · ${o.status || ''}`}
-            sub={[(o.products || []).map((p: any) => p.product_name).filter(Boolean).join(', '), date(o.createdAt)].filter(Boolean).join(' · ')}
-          />
+          <DealRecordRow key={o._id} order={o} canEdit={superAdmin} onChanged={recordsChanged} />
         ))}
       </Section>
       ) : null}
@@ -197,7 +255,7 @@ export default function SchoolOverview({
       {show('dcs') ? (
       <Section title={`DCs / Material & Kits (${data.dcs.length})`}>
         {data.dcs.map((d) => (
-          <Line key={d._id} main={`${d.dc_code || 'DC'} · ${d.status || ''}`} sub={date(d.createdAt)} />
+          <DcRecordRow key={d._id} dc={d} canEdit={superAdmin} statuses={dcStatuses} onChanged={recordsChanged} />
         ))}
       </Section>
       ) : null}

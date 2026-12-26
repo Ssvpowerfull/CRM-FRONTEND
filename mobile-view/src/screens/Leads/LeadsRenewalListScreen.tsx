@@ -591,15 +591,6 @@ export default function LeadsRenewalListScreen() {
         loadLeads();
       }}
     >
-      <RenewalBucketsCard
-        refreshKey={dueRefreshKey}
-        onSelectSchool={(_schoolId, leadId) => {
-          if (!navigateRoot('LeadFollowup', { leadId, open: '1' })) {
-            Alert.alert('Opened', 'Open Follow-up Leads to continue this renewal.');
-          }
-        }}
-      />
-
       <PageSection title="Search school to renew">
         <Text style={styles.hint}>
           Pick a school to open the Lead page. Previous products use Renewal / Not Renewal; other products use Hot / Warm.
@@ -629,12 +620,16 @@ export default function LeadsRenewalListScreen() {
             </Text>
           </TouchableOpacity>
         ))}
-        <WebButton
-          title="New school? Use Add Lead"
-          variant="outline"
-          onPress={() => navigateRoot('LeadAdd')}
-        />
       </PageSection>
+
+      <RenewalBucketsCard
+        refreshKey={dueRefreshKey}
+        onSelectSchool={(_schoolId, leadId) => {
+          if (!navigateRoot('LeadFollowup', { leadId, open: '1' })) {
+            Alert.alert('Opened', 'Open Follow-up Leads to continue this renewal.');
+          }
+        }}
+      />
 
       <SectionTitle>{`Active leads (${leads.length})`}</SectionTitle>
       <WebInput

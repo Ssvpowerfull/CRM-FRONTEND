@@ -26,7 +26,6 @@ import { useProducts } from '@/hooks/useProducts'
 import { toast } from 'sonner'
 import { sanitizePhoneInput, validatePhoneDigits } from '@/lib/phone'
 import { ArrowLeft, MapPin, Edit, History, X, AlertCircle } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { DueRenewalsCard, type DueRenewalRow } from '@/components/clients/DueRenewalsCard'
 import { RenewalBucketsSection } from '@/components/clients/RenewalBucketsSection'
@@ -739,12 +738,10 @@ export default function RenewalLeadsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard/leads/add">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back
-            </Button>
-          </Link>
+          <Button variant="ghost" size="sm" onClick={() => router.back()}>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back
+          </Button>
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold text-neutral-900">Renewal</h1>
             <p className="text-sm text-neutral-600 mt-1">
@@ -752,38 +749,7 @@ export default function RenewalLeadsPage() {
             </p>
           </div>
         </div>
-        <Link href="/dashboard/leads/add">
-          <Button variant="outline" size="sm">
-            New school? Use Add Lead
-          </Button>
-        </Link>
       </div>
-
-      <RenewalBucketsSection
-        refreshKey={dueRefreshKey}
-        onSelectSchool={(_schoolId, leadId) => {
-          router.push(`/dashboard/leads/followup?leadId=${encodeURIComponent(leadId)}&open=1`)
-        }}
-      />
-
-      <DueRenewalsCard
-        refreshKey={dueRefreshKey}
-        onStartRenewal={async (row: DueRenewalRow) => {
-          try {
-            const res = await apiRequest<{ lead: { _id: string } }>('/leads/renewal/start', {
-              method: 'POST',
-              body: JSON.stringify({ school_id: row._id }),
-            })
-            const leadId = String(res?.lead?._id || '')
-            if (!leadId) throw new Error('Renewal lead was not created.')
-            router.push(`/dashboard/leads/followup?leadId=${encodeURIComponent(leadId)}&open=1`)
-          } catch (e: any) {
-            toast.error(e?.message || 'Could not open renewal on Lead page.')
-            selectSchool({ ...row, products: [] })
-            document.getElementById('create-renewal-lead')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-        }}
-      />
 
       <Card id="create-renewal-lead" className="p-4 border-emerald-200 bg-emerald-50/40">
         <h2 className="text-lg font-semibold text-emerald-900 mb-3">Create renewal lead</h2>
@@ -1060,6 +1026,32 @@ export default function RenewalLeadsPage() {
           </div>
         </div>
       </Card>
+
+      <RenewalBucketsSection
+        refreshKey={dueRefreshKey}
+        onSelectSchool={(_schoolId, leadId) => {
+          router.push(`/dashboard/leads/followup?leadId=${encodeURIComponent(leadId)}&open=1`)
+        }}
+      />
+
+      <DueRenewalsCard
+        refreshKey={dueRefreshKey}
+        onStartRenewal={async (row: DueRenewalRow) => {
+          try {
+            const res = await apiRequest<{ lead: { _id: string } }>('/leads/renewal/start', {
+              method: 'POST',
+              body: JSON.stringify({ school_id: row._id }),
+            })
+            const leadId = String(res?.lead?._id || '')
+            if (!leadId) throw new Error('Renewal lead was not created.')
+            router.push(`/dashboard/leads/followup?leadId=${encodeURIComponent(leadId)}&open=1`)
+          } catch (e: any) {
+            toast.error(e?.message || 'Could not open renewal on Lead page.')
+            selectSchool({ ...row, products: [] })
+            document.getElementById('create-renewal-lead')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        }}
+      />
 
       <Card className="p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">

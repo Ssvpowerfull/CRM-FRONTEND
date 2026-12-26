@@ -201,7 +201,7 @@ export default function SchoolHub({
       case 'info':
         return (
           <>
-            <SchoolOverview leadId={id} data={data} only="details" />
+            <SchoolOverview leadId={id} data={data} only="details" onRecordsChanged={() => void load()} />
             {orderId ? <AcademicYearChange orderId={orderId} year={year} onChanged={(y) => { onClose(); onYearChanged?.(y); }} /> : null}
             <Buttons>
               {orderId ? <WebButton title="Edit school info / PO" variant="outline" onPress={() => go('ClientEditPO', { orderId, dcId })} /> : null}
@@ -211,8 +211,8 @@ export default function SchoolHub({
       case 'dc':
         return (
           <>
-            <SchoolOverview leadId={id} data={data} only="dcs" />
-            <SchoolOverview leadId={id} data={data} only="deals" />
+            <SchoolOverview leadId={id} data={data} only="dcs" onRecordsChanged={() => void load()} />
+            <SchoolOverview leadId={id} data={data} only="deals" onRecordsChanged={() => void load()} />
             <Buttons>
               {actions.editPO ? <WebButton title="Edit PO" variant="outline" onPress={() => { onClose(); actions.editPO?.(); }} /> : null}
               {actions.viewInvoice ? <WebButton title="View Invoice" variant="outline" onPress={() => { onClose(); actions.viewInvoice?.(); }} /> : null}
