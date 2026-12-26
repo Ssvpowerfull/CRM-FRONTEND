@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { apiRequest } from '@/lib/api'
 import { usePermissions } from '@/components/permissions/PermissionsProvider'
 import SchoolOverview from '@/components/SchoolOverviewPanel'
+import BdeSchoolBulkUpload from '@/components/BdeSchoolBulkUpload'
 
 /** Same tags as the server (backend utils/schoolStatus.js) and the app. */
 const TAGS = ['Lead', 'PO Dropped', 'DC Dropped', 'Client for Renewal', 'Renewed'] as const
@@ -170,17 +171,27 @@ export default function MySchoolsPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [managerId, setManagerId] = useState('')
   const [assignedId, setAssignedId] = useState('')
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
     apiRequest<School[]>('/dc-orders/my-schools')
       .then(async (res) => {
         const rows = Array.isArray(res) ? res : []
-        setSchools(seesTeam ? await withAssignments(rows) : rows)
+        const next = seesTeam ? await withAssignments(rows) : rows
+        if (!cancelled) setSchools(next)
       })
-      .catch(() => setSchools([]))
-      .finally(() => setLoading(false))
-  }, [seesTeam])
+      .catch(() => {
+        if (!cancelled) setSchools([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [seesTeam, reload])
 
   const q = search.trim().toLowerCase()
   const managers = useMemo(() => {
@@ -230,6 +241,7 @@ export default function MySchoolsPage() {
               : 'All your schools: leads and clients. Click a school for its details.'}
         </p>
       </div>
+      {superAdmin ? <BdeSchoolBulkUpload onUploaded={() => setReload((value) => value + 1)} /> : null}
       {seesTeam ? (
         <div className="flex flex-wrap items-center gap-2">
           {seesManagers ? (
